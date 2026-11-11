@@ -154,6 +154,99 @@ func TestUnitFlattenAssignMeteredAssignmentByAgentPercentageSampling(t *testing.
 	}
 }
 
+func TestUnitBuildAssignMeteredAssignmentByAgentAgentConnectedTimeCriteria(t *testing.T) {
+	assignments := []interface{}{
+		map[string]interface{}{
+			"max_number_evaluations": 1,
+			"time_zone":              "EST",
+			"evaluation_form_id":     "",
+			"evaluator_ids":          []interface{}{},
+			"time_interval":          []interface{}{},
+			"agent_connected_time_criteria": []interface{}{
+				map[string]interface{}{
+					"duration_target":   "DURATION",
+					"duration_operator": "GREATER_THAN",
+					"duration_range":    "30000",
+					"duration_mode":     "Over",
+				},
+			},
+		},
+	}
+
+	err, built := buildAssignMeteredAssignmentByAgent(assignments, nil, context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	criteria := (*built)[0].AgentConnectedTimeCriteria
+	if criteria == nil {
+		t.Fatalf("AgentConnectedTimeCriteria must be built when configured")
+	}
+	if criteria.DurationTarget == nil || *criteria.DurationTarget != "DURATION" ||
+		criteria.DurationOperator == nil || *criteria.DurationOperator != "GREATER_THAN" ||
+		criteria.DurationRange == nil || *criteria.DurationRange != "30000" ||
+		criteria.DurationMode == nil || *criteria.DurationMode != "Over" {
+		t.Errorf("unexpected AgentConnectedTimeCriteria: %+v", criteria)
+	}
+}
+
+func TestUnitBuildAssignMeteredAssignmentByAgentWithoutAgentConnectedTimeCriteria(t *testing.T) {
+	assignments := []interface{}{
+		map[string]interface{}{
+			"max_number_evaluations":        1,
+			"time_zone":                     "EST",
+			"evaluation_form_id":            "",
+			"evaluator_ids":                 []interface{}{},
+			"time_interval":                 []interface{}{},
+			"agent_connected_time_criteria": []interface{}{},
+		},
+	}
+
+	err, built := buildAssignMeteredAssignmentByAgent(assignments, nil, context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if (*built)[0].AgentConnectedTimeCriteria != nil {
+		t.Errorf("AgentConnectedTimeCriteria must be nil when not configured")
+	}
+}
+
+func TestUnitFlattenAssignMeteredAssignmentByAgentAgentConnectedTimeCriteria(t *testing.T) {
+	target, operator, durationRange, mode := "DURATION_RANGE", "BETWEEN", "10000/60000", "Between"
+	assignments := []platformclientv2.Meteredassignmentbyagent{
+		{
+			AgentConnectedTimeCriteria: &platformclientv2.Durationcondition{
+				DurationTarget:   &target,
+				DurationOperator: &operator,
+				DurationRange:    &durationRange,
+				DurationMode:     &mode,
+			},
+		},
+	}
+
+	err, flattened := flattenAssignMeteredAssignmentByAgent(&assignments, nil, context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	criteriaList, ok := flattened[0].(map[string]interface{})["agent_connected_time_criteria"].([]interface{})
+	if !ok || len(criteriaList) != 1 {
+		t.Fatalf("expected agent_connected_time_criteria as a 1-item list, got %#v", flattened[0])
+	}
+	criteria := criteriaList[0].(map[string]interface{})
+	want := map[string]string{
+		"duration_target":   target,
+		"duration_operator": operator,
+		"duration_range":    durationRange,
+		"duration_mode":     mode,
+	}
+	for key, value := range want {
+		if criteria[key] != value {
+			t.Errorf("agent_connected_time_criteria.%s = %v, want %v", key, criteria[key], value)
+		}
+	}
+}
+
 func TestUnitFlattenAssignMeteredAssignmentByAgentWithoutSampling(t *testing.T) {
 	maxEvaluations := 5
 	assignments := []platformclientv2.Meteredassignmentbyagent{{MaxNumberEvaluations: &maxEvaluations}}
@@ -169,5 +262,8 @@ func TestUnitFlattenAssignMeteredAssignmentByAgentWithoutSampling(t *testing.T) 
 	}
 	if _, ok := assignmentMap["minimum"]; ok {
 		t.Errorf("minimum must not be set when the API returns none")
+	}
+	if _, ok := assignmentMap["agent_connected_time_criteria"]; ok {
+		t.Errorf("agent_connected_time_criteria must not be set when the API returns none")
 	}
 }

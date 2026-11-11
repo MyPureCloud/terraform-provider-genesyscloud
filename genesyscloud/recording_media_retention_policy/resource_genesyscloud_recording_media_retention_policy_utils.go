@@ -286,6 +286,9 @@ func buildAssignMeteredAssignmentByAgent(assignments []interface{}, pp *policyPr
 		if minimum, ok := assignmentMap["minimum"].(int); ok && minimum > 0 {
 			temp.Minimum = &minimum
 		}
+		if agentConnectedTimeCriteria, ok := assignmentMap["agent_connected_time_criteria"].([]interface{}); ok {
+			temp.AgentConnectedTimeCriteria = buildDurationCondition(agentConnectedTimeCriteria)
+		}
 
 		// if evaluation form id is present, get the context id and build the evaluation form
 		if evaluationFormId != "" {
@@ -350,6 +353,7 @@ func flattenAssignMeteredAssignmentByAgent(assignments *[]platformclientv2.Meter
 			assignmentMap["percentage"] = float32ToFloat64(*assignment.Percentage)
 		}
 		resourcedata.SetMapValueIfNotNil(assignmentMap, "minimum", assignment.Minimum)
+		resourcedata.SetMapInterfaceArrayWithFuncIfNotNil(assignmentMap, "agent_connected_time_criteria", assignment.AgentConnectedTimeCriteria, flattenDurationCondition)
 
 		meteredAssignments = append(meteredAssignments, assignmentMap)
 	}

@@ -28,6 +28,12 @@ resource "genesyscloud_recording_media_retention_policy" "example_media_retentio
           max_number_evaluations = 1
           percentage             = 25 // percentage sampling; when set (above 0), it is used instead of max_number_evaluations
           minimum                = 1  // minimum evaluations to create when percentage sampling is used
+          agent_connected_time_criteria {
+            duration_target   = "DURATION"
+            duration_operator = ">"
+            duration_range    = "30000"
+            duration_mode     = "Over"
+          }
           evaluation_form_id     = genesyscloud_quality_forms_evaluation.example_evaluation_form.id
           time_interval {
             months = 1

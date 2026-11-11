@@ -575,6 +575,13 @@ func ResourceMediaRetentionPolicy() *schema.Resource {
 				Type:        schema.TypeInt,
 				Optional:    true,
 			},
+			"agent_connected_time_criteria": {
+				Description: "Only create evaluations for conversations whose agent connected time matches this duration condition.",
+				Type:        schema.TypeList,
+				MaxItems:    1,
+				Optional:    true,
+				Elem:        durationCondition,
+			},
 			"evaluation_form_id": {
 				Description: "",
 				Type:        schema.TypeString,
