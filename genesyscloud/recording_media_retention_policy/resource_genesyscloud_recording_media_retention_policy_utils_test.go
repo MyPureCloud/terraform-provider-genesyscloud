@@ -1,9 +1,10 @@
 package recording_media_retention_policy
 
 import (
+	"context"
 	"testing"
 
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 // Regression test: flattenCallMediaPolicyConditions must carry the duration condition through,
@@ -55,5 +56,118 @@ func TestUnitFlattenCallMediaPolicyConditionsNoDuration(t *testing.T) {
 	}
 	if _, ok := flattened[0].(map[string]interface{})["duration"]; ok {
 		t.Errorf("duration must not be set when the API returns none")
+	}
+}
+
+func TestUnitFloat32ToFloat64KeepsDecimalValue(t *testing.T) {
+	for _, want := range []float64{0.5, 12.5, 33.3, 66.67, 100} {
+		if got := float32ToFloat64(float32(want)); got != want {
+			t.Errorf("float32ToFloat64(float32(%v)) = %v, want %v", want, got, want)
+		}
+	}
+}
+
+func TestUnitBuildAssignMeteredAssignmentByAgentPercentageSampling(t *testing.T) {
+	assignments := []interface{}{
+		map[string]interface{}{
+			"max_number_evaluations": 0,
+			"percentage":             33.3,
+			"minimum":                2,
+			"time_zone":              "EST",
+			"evaluation_form_id":     "",
+			"evaluator_ids":          []interface{}{"evaluator-1"},
+			"time_interval":          []interface{}{},
+		},
+	}
+
+	err, built := buildAssignMeteredAssignmentByAgent(assignments, nil, context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if built == nil || len(*built) != 1 {
+		t.Fatalf("expected 1 built assignment, got %#v", built)
+	}
+
+	got := (*built)[0]
+	if got.Percentage == nil || *got.Percentage != float32(33.3) {
+		t.Errorf("Percentage = %v, want 33.3", got.Percentage)
+	}
+	if got.Minimum == nil || *got.Minimum != 2 {
+		t.Errorf("Minimum = %v, want 2", got.Minimum)
+	}
+}
+
+func TestUnitBuildAssignMeteredAssignmentByAgentOmitsUnsetSampling(t *testing.T) {
+	assignments := []interface{}{
+		map[string]interface{}{
+			"max_number_evaluations": 5,
+			"percentage":             0.0,
+			"minimum":                0,
+			"time_zone":              "EST",
+			"evaluation_form_id":     "",
+			"evaluator_ids":          []interface{}{},
+			"time_interval":          []interface{}{},
+		},
+	}
+
+	err, built := buildAssignMeteredAssignmentByAgent(assignments, nil, context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	got := (*built)[0]
+	if got.Percentage != nil {
+		t.Errorf("Percentage must be nil when 0, got %v", *got.Percentage)
+	}
+	if got.Minimum != nil {
+		t.Errorf("Minimum must be nil when 0, got %v", *got.Minimum)
+	}
+}
+
+func TestUnitFlattenAssignMeteredAssignmentByAgentPercentageSampling(t *testing.T) {
+	percentage := float32(33.3)
+	minimum := 2
+	maxEvaluations := 0
+
+	assignments := []platformclientv2.Meteredassignmentbyagent{
+		{
+			MaxNumberEvaluations: &maxEvaluations,
+			Percentage:           &percentage,
+			Minimum:              &minimum,
+		},
+	}
+
+	err, flattened := flattenAssignMeteredAssignmentByAgent(&assignments, nil, context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(flattened) != 1 {
+		t.Fatalf("expected 1 flattened assignment, got %d", len(flattened))
+	}
+
+	assignmentMap := flattened[0].(map[string]interface{})
+	if got := assignmentMap["percentage"]; got != 33.3 {
+		t.Errorf("percentage = %v, want 33.3", got)
+	}
+	if got := assignmentMap["minimum"]; got != 2 {
+		t.Errorf("minimum = %v, want 2", got)
+	}
+}
+
+func TestUnitFlattenAssignMeteredAssignmentByAgentWithoutSampling(t *testing.T) {
+	maxEvaluations := 5
+	assignments := []platformclientv2.Meteredassignmentbyagent{{MaxNumberEvaluations: &maxEvaluations}}
+
+	err, flattened := flattenAssignMeteredAssignmentByAgent(&assignments, nil, context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	assignmentMap := flattened[0].(map[string]interface{})
+	if _, ok := assignmentMap["percentage"]; ok {
+		t.Errorf("percentage must not be set when the API returns none")
+	}
+	if _, ok := assignmentMap["minimum"]; ok {
+		t.Errorf("minimum must not be set when the API returns none")
 	}
 }

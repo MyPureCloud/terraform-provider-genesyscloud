@@ -207,6 +207,8 @@ Optional:
 - `evaluation_form_id` (String)
 - `evaluator_ids` (List of String)
 - `max_number_evaluations` (Number)
+- `minimum` (Number) Minimum number of evaluations to create when percentage sampling is used.
+- `percentage` (Number) Percentage of conversations to sample for evaluation, from 0.00 to 100.00. When 0 or unset, percentage sampling is not used and max_number_evaluations applies.
 - `time_interval` (Block List, Max: 1) (see [below for nested schema](#nestedblock--actions--assign_metered_assignment_by_agent--time_interval))
 - `time_zone` (String)
 
@@ -445,6 +447,8 @@ Optional:
 - `evaluation_form_id` (String)
 - `evaluator_ids` (List of String)
 - `max_number_evaluations` (Number)
+- `minimum` (Number) Minimum number of evaluations to create when percentage sampling is used.
+- `percentage` (Number) Percentage of conversations to sample for evaluation, from 0.00 to 100.00. When 0 or unset, percentage sampling is not used and max_number_evaluations applies.
 - `time_interval` (Block List, Max: 1) (see [below for nested schema](#nestedblock--media_policies--call_policy--actions--assign_metered_assignment_by_agent--time_interval))
 - `time_zone` (String)
 
@@ -673,6 +677,8 @@ Optional:
 - `evaluation_form_id` (String)
 - `evaluator_ids` (List of String)
 - `max_number_evaluations` (Number)
+- `minimum` (Number) Minimum number of evaluations to create when percentage sampling is used.
+- `percentage` (Number) Percentage of conversations to sample for evaluation, from 0.00 to 100.00. When 0 or unset, percentage sampling is not used and max_number_evaluations applies.
 - `time_interval` (Block List, Max: 1) (see [below for nested schema](#nestedblock--media_policies--chat_policy--actions--assign_metered_assignment_by_agent--time_interval))
 - `time_zone` (String)
 
@@ -900,6 +906,8 @@ Optional:
 - `evaluation_form_id` (String)
 - `evaluator_ids` (List of String)
 - `max_number_evaluations` (Number)
+- `minimum` (Number) Minimum number of evaluations to create when percentage sampling is used.
+- `percentage` (Number) Percentage of conversations to sample for evaluation, from 0.00 to 100.00. When 0 or unset, percentage sampling is not used and max_number_evaluations applies.
 - `time_interval` (Block List, Max: 1) (see [below for nested schema](#nestedblock--media_policies--email_policy--actions--assign_metered_assignment_by_agent--time_interval))
 - `time_zone` (String)
 
@@ -1116,6 +1124,8 @@ Optional:
 - `evaluation_form_id` (String)
 - `evaluator_ids` (List of String)
 - `max_number_evaluations` (Number)
+- `minimum` (Number) Minimum number of evaluations to create when percentage sampling is used.
+- `percentage` (Number) Percentage of conversations to sample for evaluation, from 0.00 to 100.00. When 0 or unset, percentage sampling is not used and max_number_evaluations applies.
 - `time_interval` (Block List, Max: 1) (see [below for nested schema](#nestedblock--media_policies--message_policy--actions--assign_metered_assignment_by_agent--time_interval))
 - `time_zone` (String)
 
