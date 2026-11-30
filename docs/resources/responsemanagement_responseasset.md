@@ -2,16 +2,13 @@
 page_title: "genesyscloud_responsemanagement_responseasset Resource - terraform-provider-genesyscloud"
 subcategory: ""
 description: |-
-  Genesys Cloud responsemanagement response asset.
-  The file type is detected from the file content, not the file name. Images (jpg/jpeg, png, gif) up to 25 MB are always supported. When file attachments are enabled for the organization, the following types are also supported up to 100 MB: bmp, tiff, svg, pdf, doc, docx, txt, xls, xlsx, csv, xml, json, vcf, ics, mp4, mov, webm, mpeg, mpg, 3gp, m4a, aac, mp3 and wav. Genesys Cloud validates the file after upload; if it is rejected, the apply fails with the error code and message returned by the API (for example UNSUPPORTED_FILE_FORMAT or FILE_SIZE_EXCEEDED).
+  Genesys Cloud responsemanagement response asset
 ---
 # genesyscloud_responsemanagement_responseasset (Resource)
 
 <!-- This document is automatically generated. Do not edit manually. Make changes to the schema, examples, or apis.md files in examples/resources/ and run 'make docs' to regenerate. -->
 
-Genesys Cloud responsemanagement response asset.
-
-The file type is detected from the file content, not the file name. Images (jpg/jpeg, png, gif) up to 25 MB are always supported. When file attachments are enabled for the organization, the following types are also supported up to 100 MB: bmp, tiff, svg, pdf, doc, docx, txt, xls, xlsx, csv, xml, json, vcf, ics, mp4, mov, webm, mpeg, mpg, 3gp, m4a, aac, mp3 and wav. Genesys Cloud validates the file after upload; if it is rejected, the apply fails with the error code and message returned by the API (for example UNSUPPORTED_FILE_FORMAT or FILE_SIZE_EXCEEDED).
+Genesys Cloud responsemanagement response asset
 
 ## API Usage
 
