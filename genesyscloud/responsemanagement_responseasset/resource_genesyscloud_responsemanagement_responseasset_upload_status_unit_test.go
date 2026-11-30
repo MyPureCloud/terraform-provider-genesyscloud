@@ -71,7 +71,13 @@ func TestUnitWaitForResponseAssetUpload(t *testing.T) {
 			minCalls: 2,
 		},
 		{
-			name: "rejected by plutus surfaces error code and message",
+			name:     "empty status is retried until uploaded",
+			replies:  []statusReply{{statusCode: http.StatusOK}, statusOf("Uploaded")},
+			timeout:  10 * time.Second,
+			minCalls: 2,
+		},
+		{
+			name: "rejected by genesys cloud surfaces error code and message",
 			replies: []statusReply{{
 				status:     &platformclientv2.Responseassetstatus{Status: &failed, ErrorCode: &errorCode, ErrorMessage: &errorMessage},
 				statusCode: http.StatusOK,

@@ -18,15 +18,15 @@ const (
 	uploadStatusUploaded   = "Uploaded"
 	uploadStatusFailed     = "Failed"
 
-	// Plutus validates file type and size asynchronously after the S3 PUT; file attachments can be up to 100 MB.
+	// Genesys Cloud validates file type and size asynchronously after the S3 PUT; file attachments can be up to 100 MB.
 	// util.WithRetries re-runs a timed-out wait up to twice more, so the worst case is 3x this value.
 	uploadStatusTimeout = 2 * time.Minute
 )
 
-// waitForResponseAssetUpload polls the asset upload status until Plutus has finished processing the file.
-// Plutus rejects unsupported file types and oversized files asynchronously, so without this the
+// waitForResponseAssetUpload polls the asset upload status until Genesys Cloud has finished processing the file.
+// Genesys Cloud rejects unsupported file types and oversized files asynchronously, so without this the
 // failure only shows up later as a read that 404s until it times out.
-// isRejected is true only when Plutus reported the upload as Failed, in which case no asset was created.
+// isRejected is true only when Genesys Cloud reported the upload as Failed, in which case no asset was created.
 func waitForResponseAssetUpload(ctx context.Context, proxy *responsemanagementResponseassetProxy, assetId string, timeout time.Duration) (isRejected bool, diags diag.Diagnostics) {
 	diags = util.WithRetries(ctx, timeout, func() *retry.RetryError {
 		status, resp, err := proxy.getRespManagementRespAssetStatus(ctx, assetId)
@@ -35,7 +35,7 @@ func waitForResponseAssetUpload(ctx context.Context, proxy *responsemanagementRe
 				return retry.RetryableError(fmt.Errorf("upload status for response asset %s is not available yet: %w", assetId, err))
 			}
 			if resp != nil && resp.StatusCode == http.StatusForbidden {
-				// Plutus only lets the asset owner read the upload status. Don't block the apply on that;
+				// Genesys Cloud only lets the asset owner read the upload status. Don't block the apply on that;
 				// the read that follows still waits for the asset to exist.
 				log.Printf("Not permitted to read upload status for response asset %s, skipping upload status check: %v", assetId, err)
 				return nil

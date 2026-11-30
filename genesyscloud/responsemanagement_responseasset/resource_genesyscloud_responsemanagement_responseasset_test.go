@@ -156,7 +156,7 @@ func TestAccResourceResponseManagementResponseAssetWithNameField(t *testing.T) {
 }
 
 // TestAccResourceResponseManagementResponseAssetFileAttachment covers non-image assets (file attachments, PURE-6658).
-// The target org must have the PURE-6658_File_Attachments feature toggle on, otherwise Plutus rejects the PDF.
+// The target org must have the PURE-6658_File_Attachments feature toggle on, otherwise Genesys Cloud rejects the PDF.
 func TestAccResourceResponseManagementResponseAssetFileAttachment(t *testing.T) {
 	var (
 		resourceLabel    = "responseasset_pdf"
