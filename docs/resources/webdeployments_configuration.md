@@ -312,16 +312,16 @@ Required:
 
 Optional:
 
-- `language` (String) Language of localized labels in messenger homescreen, push notification, or messenger launcher button (eg. en-us, de-de)
-- `localized_labels` (Block List) Contains localized labels used in messenger homescreen, push notification, or messenger launcher button. PushNotificationTitle and PushNotificationBody are required when notifications are enabled. (see [below for nested schema](#nestedblock--custom_i18n_labels--localized_labels))
+- `language` (String) Language of localized labels in messenger homescreen, push notification, messenger launcher button, or video recording consent (eg. en-us, de-de)
+- `localized_labels` (Block List) Contains localized labels used in messenger homescreen, push notification, messenger launcher button, or video recording consent. PushNotificationTitle and PushNotificationBody are required when notifications are enabled. (see [below for nested schema](#nestedblock--custom_i18n_labels--localized_labels))
 
 <a id="nestedblock--custom_i18n_labels--localized_labels"></a>
 ### Nested Schema for `custom_i18n_labels.localized_labels`
 
 Required:
 
-- `key` (String) Contains localized label key used in messenger homescreen, push notification, or messenger launcher button.
-- `value` (String) Contains localized label value used in messenger homescreen, push notification, or messenger launcher button.
+- `key` (String) Contains localized label key used in messenger homescreen, push notification, messenger launcher button, or video recording consent. VideoRecordingConsentDisclaimer and VideoRecordingConsentAcceptance are the consent texts shown to the customer when video recording is allowed.
+- `value` (String) Contains localized label value used in messenger homescreen, push notification, messenger launcher button, or video recording consent.
 
 
 
