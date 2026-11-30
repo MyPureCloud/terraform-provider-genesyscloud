@@ -14,6 +14,7 @@ Data source for Genesys Cloud Response Management Response Assets. Select a resp
 
 The following Genesys Cloud APIs are used by this data source. Ensure your OAuth Client has been granted the necessary scopes and permissions to perform these operations:
 
+* [GET /api/v2/responsemanagement/responseassets/status/{statusId}](https://developer.genesys.cloud/devapps/api-explorer#get-api-v2-responsemanagement-responseassets-status--statusId-)
 * [GET /api/v2/responsemanagement/responseassets/{responseAssetId}](https://developer.genesys.cloud/devapps/api-explorer#get-api-v2-responsemanagement-responseassets--responseAssetId-)
 
 ## Permissions and Scopes

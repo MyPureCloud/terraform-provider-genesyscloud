@@ -155,6 +155,48 @@ func TestAccResourceResponseManagementResponseAssetWithNameField(t *testing.T) {
 	})
 }
 
+// TestAccResourceResponseManagementResponseAssetFileAttachment covers non-image assets (file attachments, PURE-6658).
+// The target org must have the PURE-6658_File_Attachments feature toggle on, otherwise Plutus rejects the PDF.
+func TestAccResourceResponseManagementResponseAssetFileAttachment(t *testing.T) {
+	var (
+		resourceLabel    = "responseasset_pdf"
+		resourceFullPath = ResourceType + "." + resourceLabel
+		fileName         = "terraform-attachment.pdf"
+		fullPath         = filepath.Join("test_responseasset_data", fileName)
+	)
+
+	_ = cleanupResponseAssets("terraform-attachment")
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { util.TestAccPreCheck(t) },
+		ProviderFactories: provider.GetProviderFactories(providerResources, providerDataSources),
+		Steps: []resource.TestStep{
+			{
+				Config: GenerateResponseManagementResponseAssetResourceWithNameField(resourceLabel, fileName, fullPath, util.NullValue),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceFullPath, "filename", fullPath),
+					resource.TestCheckResourceAttr(resourceFullPath, "name", fileName),
+					resource.TestCheckResourceAttrSet(resourceFullPath, "content_location"),
+					resource.TestCheckResourceAttrSet(resourceFullPath, "file_content_hash"),
+					provider.TestDefaultHomeDivision(resourceFullPath),
+				),
+			},
+			{
+				// Import/Read
+				ResourceName:      resourceFullPath,
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{
+					"filename",
+					"file_content_hash",
+					"content_location",
+				},
+			},
+		},
+		CheckDestroy: testVerifyResponseAssetDestroyed,
+	})
+}
+
 func cleanupResponseAssets(folderName string) error {
 	var (
 		name    = "name"
