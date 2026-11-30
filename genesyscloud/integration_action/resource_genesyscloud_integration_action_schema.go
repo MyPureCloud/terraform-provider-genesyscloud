@@ -275,12 +275,12 @@ func IntegrationActionExporter() *resourceExporter.ResourceExporter {
 			// For function data actions, request_url_template is set server-side to the
 			// generated function id (an org-specific GUID). Like zip_id, exporting it makes
 			// the config non-portable and causes perpetual drift. Remove it so the platform
-			// recomputes it on apply.
-			// The resolver is registered on the top-level function_config attribute (not on
-			// config_request.request_url_template) because it must see the whole action to
-			// tell function actions apart from regular ones. For regular data actions
-			// request_url_template is user-defined and required by the API, so it is kept.
-			"function_config": {
+			// recomputes it on apply. This resolver is keyed on the top-level "category"
+			// attribute (not config_request.request_url_template) so it receives the full
+			// action config map, which it needs to tell a function action apart from a normal
+			// HTTP data action. Only function actions have their request_url_template stripped;
+			// HTTP data actions keep it, because it is required config for them.
+			"category": {
 				ResolverFunc: stripConfigRequestURLTemplateForFunctionActions,
 			},
 		},
@@ -310,40 +310,47 @@ func stripFunctionConfigZipID(configMap map[string]interface{}, _ map[string]*re
 	return nil
 }
 
-// stripConfigRequestURLTemplateForFunctionActions drops config_request.request_url_template
-// on export, but only for function data actions (actions with a non-empty function_config).
-// For function actions the platform sets it server-side to the generated function id (an
-// org-specific GUID), so exporting it makes the config non-portable and causes perpetual
-// drift; the platform recomputes it on apply. For regular data actions request_url_template
-// is user-defined and required by the API, so it is left untouched.
+// stripConfigRequestURLTemplateForFunctionActions drops config_request.request_url_template on
+// export, but ONLY for function data actions. For a function data action the platform sets
+// request_url_template server-side to the generated function id (an org-specific GUID), so
+// exporting it makes the config non-portable and causes perpetual drift; the platform
+// recomputes it on apply. For a normal HTTP data action, request_url_template is real,
+// user-supplied, required config and must be preserved — stripping it unconditionally made the
+// exported HCL fail to re-apply with "Required config.request.requestUrlTemplate has no value"
+// (GitHub issue #2626).
 //
-// configMap is the top-level resource config map, since this resolver is registered on the
-// top-level function_config attribute.
+// This resolver is registered against the top-level "category" attribute so that configMap is
+// the full action config map. That is required because the only in-config signals that an
+// action is a function action — the category text and the presence of a non-empty
+// function_config block — live at the top level, not inside the config_request sub-map.
 func stripConfigRequestURLTemplateForFunctionActions(configMap map[string]interface{}, _ map[string]*resourceExporter.ResourceExporter, _ string) error {
-	if !hasFunctionConfig(configMap["function_config"]) {
+	if !isFunctionDataActionConfigMap(configMap) {
 		return nil
 	}
-	configRequest, ok := configMap["config_request"].([]interface{})
+
+	configRequestList, ok := configMap["config_request"].([]interface{})
+	if !ok || len(configRequestList) == 0 {
+		return nil
+	}
+	configRequest, ok := configRequestList[0].(map[string]interface{})
 	if !ok {
 		return nil
 	}
-	for _, item := range configRequest {
-		if requestMap, ok := item.(map[string]interface{}); ok {
-			delete(requestMap, "request_url_template")
-		}
-	}
+	delete(configRequest, "request_url_template")
 	return nil
 }
 
-// hasFunctionConfig reports whether the exported function_config value contains at least
-// one non-empty block, i.e. the action is a function data action.
-func hasFunctionConfig(functionConfig interface{}) bool {
-	blocks, ok := functionConfig.([]interface{})
-	if !ok {
-		return false
+// isFunctionDataActionConfigMap reports whether an exported integration action config map
+// represents a function data action. It mirrors the create/read detection in
+// isFunctionDataActionIntegration || containsFunctionDataAction, using the signals that are
+// available at export time: the category text and the presence of a non-empty function_config
+// block (function_config is only populated for function actions).
+func isFunctionDataActionConfigMap(configMap map[string]interface{}) bool {
+	if category, ok := configMap["category"].(string); ok && containsFunctionDataAction(category) {
+		return true
 	}
-	for _, block := range blocks {
-		if blockMap, ok := block.(map[string]interface{}); ok && len(blockMap) > 0 {
+	if functionConfigList, ok := configMap["function_config"].([]interface{}); ok && len(functionConfigList) > 0 {
+		if functionConfig, ok := functionConfigList[0].(map[string]interface{}); ok && len(functionConfig) > 0 {
 			return true
 		}
 	}
