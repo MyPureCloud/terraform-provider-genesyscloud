@@ -123,6 +123,12 @@ func ResourceOrganizationAuthenticationSettings() *schema.Resource {
 				Default:     false,
 				Type:        schema.TypeBool,
 			},
+			`sso_login_first`: {
+				Description: `Indicates whether single sign-on is displayed before Genesys Cloud credentials on the login page. When omitted, the organization's current setting is left unchanged.`,
+				Optional:    true,
+				Computed:    true,
+				Type:        schema.TypeBool,
+			},
 			`domain_allowlist_enabled`: {
 				Description: `Indicates whether the domain allowlist is enabled.`,
 				Optional:    true,
