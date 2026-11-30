@@ -139,6 +139,7 @@ func buildJourneyviewelementfilterpredicate(predicateMap map[string]interface{})
 		predicate.Values = &values
 	}
 	predicate.Operator = getStringPointerFromInterface(predicateMap["operator"])
+	predicate.ArrayOperator = getStringPointerFromInterface(predicateMap["array_operator"])
 	predicate.NoValue = getBoolPointerFromInterface(predicateMap["no_value"])
 	return predicate
 }
@@ -474,6 +475,7 @@ func flattenPredicates(predicates *[]platformclientv2.Journeyviewelementfilterpr
 		resourcedata.SetMapValueIfNotNil(predicatesMap, "dimension", predicate.Dimension)
 		resourcedata.SetMapValueIfNotNil(predicatesMap, "values", predicate.Values)
 		resourcedata.SetMapValueIfNotNil(predicatesMap, "operator", predicate.Operator)
+		resourcedata.SetMapValueIfNotNil(predicatesMap, "array_operator", predicate.ArrayOperator)
 		resourcedata.SetMapValueIfNotNil(predicatesMap, "no_value", predicate.NoValue)
 		predicatesList = append(predicatesList, predicatesMap)
 	}
