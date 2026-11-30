@@ -32,24 +32,24 @@ var (
 	customI18nLabel = &schema.Resource{
 		Schema: map[string]*schema.Schema{
 			"language": {
-				Description: "Language of localized labels in messenger homescreen, push notification, or messenger launcher button (eg. en-us, de-de)",
+				Description: "Language of localized labels in messenger homescreen, push notification, messenger launcher button, or video recording consent (eg. en-us, de-de)",
 				Type:        schema.TypeString,
 				Optional:    true,
 			},
 			"localized_labels": {
-				Description: "Contains localized labels used in messenger homescreen, push notification, or messenger launcher button. PushNotificationTitle and PushNotificationBody are required when notifications are enabled.",
+				Description: "Contains localized labels used in messenger homescreen, push notification, messenger launcher button, or video recording consent. PushNotificationTitle and PushNotificationBody are required when notifications are enabled.",
 				Type:        schema.TypeList,
 				Optional:    true,
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"key": {
-							Description:  "Contains localized label key used in messenger homescreen, push notification, or messenger launcher button.",
+							Description:  "Contains localized label key used in messenger homescreen, push notification, messenger launcher button, or video recording consent. VideoRecordingConsentDisclaimer and VideoRecordingConsentAcceptance are the consent texts shown to the customer when video recording is allowed.",
 							Type:         schema.TypeString,
 							Required:     true,
-							ValidateFunc: validation.StringInSlice([]string{"MessengerHomeHeaderTitle", "MessengerHomeHeaderSubTitle", "PushNotificationTitle", "PushNotificationBody", "MessengerLauncherButtonText"}, false),
+							ValidateFunc: validation.StringInSlice([]string{"MessengerHomeHeaderTitle", "MessengerHomeHeaderSubTitle", "PushNotificationTitle", "PushNotificationBody", "MessengerLauncherButtonText", "VideoRecordingConsentDisclaimer", "VideoRecordingConsentAcceptance"}, false),
 						},
 						"value": {
-							Description: "Contains localized label value used in messenger homescreen, push notification, or messenger launcher button.",
+							Description: "Contains localized label value used in messenger homescreen, push notification, messenger launcher button, or video recording consent.",
 							Type:        schema.TypeString,
 							Required:    true,
 						},
@@ -541,6 +541,23 @@ var (
 		},
 	}
 
+	videoRecordingSettings = &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"allowed": {
+				Description: "Whether or not video chat recording is allowed. Defaults to false when not set",
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Computed:    true,
+			},
+			"consent_mode": {
+				Description:  "Customer consent behaviour when recording is allowed. Required when allowed is true. Valid values: Optional, Required, None",
+				Type:         schema.TypeString,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.StringInSlice([]string{"Optional", "Required", "None"}, false),
+			},
+		},
+	}
 	videoSettings = &schema.Resource{
 		Schema: map[string]*schema.Schema{
 			"enabled": {
@@ -574,6 +591,14 @@ var (
 				Optional:    true,
 				Computed:    true,
 				Elem:        userVideoSettings,
+			},
+			"recording": {
+				Description: "Video chat recording and customer consent settings",
+				Type:        schema.TypeList,
+				MaxItems:    1,
+				Optional:    true,
+				Computed:    true,
+				Elem:        videoRecordingSettings,
 			},
 		},
 	}
