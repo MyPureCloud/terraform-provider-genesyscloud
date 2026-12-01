@@ -366,8 +366,6 @@ func generatePredicates(dimension string, values string, operator string, arrayO
             `, dimension, values, operator, arrayOperator, noValue)
 }
 
-//Nicolas
-
 func generateRange(properties []string) string {
 	var result strings.Builder
 	result.WriteString("{")

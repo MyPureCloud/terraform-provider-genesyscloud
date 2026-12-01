@@ -144,7 +144,6 @@ func buildJourneyviewelementfilterpredicate(predicateMap map[string]interface{})
 	return predicate
 }
 
-// Nicolas
 func buildJourneyviewelementfilternumberpredicate(numberPredicateMap map[string]interface{}) platformclientv2.Journeyviewelementfilternumberpredicate {
 	var numberPredicate platformclientv2.Journeyviewelementfilternumberpredicate
 	numberPredicate.Dimension = getStringPointerFromInterface(numberPredicateMap["dimension"])
@@ -157,7 +156,6 @@ func buildJourneyviewelementfilternumberpredicate(numberPredicateMap map[string]
 	return numberPredicate
 }
 
-// Nicolas
 func buildJourneyviewelementfilterrange(rangeSlice []interface{}) *platformclientv2.Journeyviewelementfilterrange {
 	var varRange platformclientv2.Journeyviewelementfilterrange
 
