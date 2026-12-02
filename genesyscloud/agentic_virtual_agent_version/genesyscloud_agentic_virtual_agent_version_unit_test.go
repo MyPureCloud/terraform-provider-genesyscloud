@@ -392,6 +392,255 @@ func TestUnitMcpSchemaMetadataIsReadOnly(t *testing.T) {
 	}
 }
 
+func TestUnitA2AContractSchema(t *testing.T) {
+	resourceSchema := ResourceAgenticVirtualAgentVersion()
+	if err := resourceSchema.InternalValidate(nil, true); err != nil {
+		t.Fatalf("AVA version resource schema is invalid: %v", err)
+	}
+
+	assertSchemaValueAccepted(t, toolResource().Schema["type"], "ExternalA2AServer")
+	assertSchemaValueAccepted(t, typeDefinitionResource().Schema["type"], "A2AError")
+
+	errorCodeItemSchema := typeDefinitionResource().Schema["error_codes"].Elem.(*schema.Schema)
+	a2aErrorCodes := []string{
+		"AgentAuthRequired",
+		"AgentTaskIncomplete",
+		"TaskRejected",
+		"TaskCanceled",
+		"RateLimited",
+		"RemoteAgentRateLimited",
+		"IntegrationConfigError",
+		"InvalidToolInput",
+		"InvalidToolOutput",
+		"AgentAuthFailed",
+		"InternalError",
+		"RemoteAgentError",
+		"TaskFailed",
+		"TaskStateUnknown",
+		"EmptyAgentResponse",
+		"AgentUnavailable",
+		"AgentUnreachable",
+		"AgentTimeout",
+	}
+	if !reflect.DeepEqual(agenticVirtualAgentA2AErrorCodes, a2aErrorCodes) {
+		t.Fatalf("unexpected A2A error-code values: %#v", agenticVirtualAgentA2AErrorCodes)
+	}
+	for _, code := range append(a2aErrorCodes, agenticVirtualAgentMcpErrorCodes...) {
+		assertSchemaValueAccepted(t, errorCodeItemSchema, code)
+	}
+	if len(agenticVirtualAgentErrorCodes) != 24 {
+		t.Fatalf("expected 24 distinct A2A and MCP error codes, got %d: %#v", len(agenticVirtualAgentErrorCodes), agenticVirtualAgentErrorCodes)
+	}
+	if _, errors := errorCodeItemSchema.ValidateFunc("NotACode", "error_codes.0"); len(errors) == 0 {
+		t.Fatal("expected an error code outside the A2A and MCP lists to fail validation")
+	}
+
+	descriptions := map[string]string{
+		"tool inputs":              toolResource().Schema["inputs"].Description,
+		"tool output":              toolResource().Schema["output"].Description,
+		"tool errors":              toolResource().Schema["errors"].Description,
+		"tool input_validation":    toolResource().Schema["input_validation"].Description,
+		"type type":                typeDefinitionResource().Schema["type"].Description,
+		"type error_codes":         typeDefinitionResource().Schema["error_codes"].Description,
+		"type default_instruction": typeDefinitionResource().Schema["default_instruction"].Description,
+	}
+	for field, description := range descriptions {
+		if !strings.Contains(description, "ExternalA2AServer") && !strings.Contains(description, "A2AError") {
+			t.Errorf("expected the %s description to name ExternalA2AServer or A2AError, got %q", field, description)
+		}
+	}
+	if !strings.Contains(descriptions["tool inputs"], "do not use these inputs for credentials") {
+		t.Errorf("expected the tool inputs description to warn against credentials, got %q", descriptions["tool inputs"])
+	}
+}
+
+func testA2AToolMap() map[string]interface{} {
+	return map[string]interface{}{
+		"type":        "ExternalA2AServer",
+		"name":        "Order Agent",
+		"description": "Delegates order questions to the order agent.",
+		"target": []interface{}{
+			map[string]interface{}{"id": "a2a-integration-id", "name": ""},
+		},
+		"inputs": []interface{}{
+			map[string]interface{}{
+				"target_name":      "order_id",
+				"type":             "OrderId",
+				"source":           "User",
+				"required":         true,
+				"fallback_to_user": true,
+			},
+		},
+		"output": "OrderStatus",
+		"input_validation": []interface{}{
+			map[string]interface{}{
+				"type":             "Python",
+				"if_condition":     "order_id is not None",
+				"else_instruction": "Ask the customer for an order ID.",
+			},
+		},
+		"errors": []interface{}{
+			map[string]interface{}{
+				"type":        "OrderAgentFailed",
+				"instruction": "Apologise and offer to retry later.",
+			},
+		},
+	}
+}
+
+func testA2AErrorTypeMap() map[string]interface{} {
+	return map[string]interface{}{
+		"name":                "OrderAgentFailed",
+		"type":                "A2AError",
+		"error_codes":         []interface{}{"AgentTimeout", "TaskFailed", "InvalidToolOutput", "RateLimited"},
+		"default_instruction": "Tell the customer the order agent is unavailable.",
+	}
+}
+
+func TestUnitA2AToolFieldsRoundTripThroughApiJson(t *testing.T) {
+	tools := expandTools([]interface{}{
+		testA2AToolMap(),
+		map[string]interface{}{
+			"type":        "ExternalA2AServer",
+			"name":        "Returns Agent",
+			"description": "Delegates return questions to the returns agent.",
+			"target":      []interface{}{map[string]interface{}{"id": "a2a-returns-id", "name": ""}},
+		},
+	}, nil)
+	types := expandTypes([]interface{}{testA2AErrorTypeMap()})
+
+	request := AgenticVirtualAgentVersionCreate{Definition: &AgenticVirtualAgentVersionDefinition{
+		Role:         "You help customers with orders.",
+		Instructions: []string{"Use the order agent for order status."},
+		Tools:        tools,
+		Types:        types,
+	}}
+	actualJSON, err := json.Marshal(request)
+	if err != nil {
+		t.Fatalf("failed to marshal A2A request: %v", err)
+	}
+	expectedJSON := `{
+		"definition": {
+			"role": "You help customers with orders.",
+			"instructions": ["Use the order agent for order status."],
+			"tools": [{
+				"type": "ExternalA2AServer",
+				"name": "Order Agent",
+				"description": "Delegates order questions to the order agent.",
+				"target": {"id": "a2a-integration-id"},
+				"errors": [{"type": "OrderAgentFailed", "instruction": "Apologise and offer to retry later."}],
+				"inputs": [{
+					"targetName": "order_id",
+					"type": "OrderId",
+					"source": "User",
+					"required": true,
+					"fallbackToUser": true
+				}],
+				"output": "OrderStatus",
+				"inputValidation": [{
+					"type": "Python",
+					"if": "order_id is not None",
+					"else": "Ask the customer for an order ID."
+				}]
+			}, {
+				"type": "ExternalA2AServer",
+				"name": "Returns Agent",
+				"description": "Delegates return questions to the returns agent.",
+				"target": {"id": "a2a-returns-id"}
+			}],
+			"types": [{
+				"name": "OrderAgentFailed",
+				"type": "A2AError",
+				"errorCodes": ["AgentTimeout", "TaskFailed", "InvalidToolOutput", "RateLimited"],
+				"defaultInstruction": "Tell the customer the order agent is unavailable."
+			}]
+		}
+	}`
+	assertJSONEqual(t, string(actualJSON), expectedJSON)
+
+	var response AgenticVirtualAgentVersionCreate
+	if err := json.Unmarshal([]byte(expectedJSON), &response); err != nil {
+		t.Fatalf("failed to unmarshal A2A response: %v", err)
+	}
+	flattenedTools := flattenTools(response.Definition.Tools)
+	flattenedTool := flattenedTools[0].(map[string]interface{})
+	expectedTool := testA2AToolMap()
+	for _, field := range []string{"output", "errors", "input_validation"} {
+		if !reflect.DeepEqual(flattenedTool[field], expectedTool[field]) {
+			t.Errorf("flattened %s = %#v, want %#v", field, flattenedTool[field], expectedTool[field])
+		}
+	}
+	flattenedInput := flattenedTool["inputs"].([]interface{})[0].(map[string]interface{})
+	for key, value := range expectedTool["inputs"].([]interface{})[0].(map[string]interface{}) {
+		if flattenedInput[key] != value {
+			t.Errorf("flattened input %s = %#v, want %#v", key, flattenedInput[key], value)
+		}
+	}
+	bareTool := flattenedTools[1].(map[string]interface{})
+	for _, field := range []string{"inputs", "output", "errors", "input_validation"} {
+		if _, ok := bareTool[field]; ok {
+			t.Errorf("expected no %s on an A2A tool without it, got %#v", field, bareTool[field])
+		}
+	}
+
+	flattenedType := flattenTypes(response.Definition.Types)[0].(map[string]interface{})
+	if flattenedType["type"] != "A2AError" ||
+		!reflect.DeepEqual(flattenedType["error_codes"], []string{"AgentTimeout", "TaskFailed", "InvalidToolOutput", "RateLimited"}) ||
+		flattenedType["default_instruction"] != "Tell the customer the order agent is unavailable." {
+		t.Fatalf("unexpected flattened A2AError type: %#v", flattenedType)
+	}
+}
+
+func TestUnitA2AToolFieldsAppearInExportedState(t *testing.T) {
+	resource := ResourceAgenticVirtualAgentVersion()
+	d := schema.TestResourceDataRaw(t, resource.Schema, map[string]interface{}{"agent_id": "agent-id"})
+	d.SetId("agent-id/version-id")
+	definition := &AgenticVirtualAgentVersionDefinition{
+		Role:         "You help customers with orders.",
+		Instructions: []string{"Use the order agent for order status."},
+		Tools:        expandTools([]interface{}{testA2AToolMap()}, nil),
+		Types:        expandTypes([]interface{}{testA2AErrorTypeMap()}),
+	}
+	if err := d.Set("definition", flattenDefinitionToResourceData(definition)); err != nil {
+		t.Fatalf("failed to set definition: %v", err)
+	}
+
+	ctyType := resource.CoreConfigSchema().ImpliedType()
+	stateValue, err := schema.StateValueFromInstanceState(d.State(), ctyType)
+	if err != nil {
+		t.Fatalf("failed to read state value: %v", err)
+	}
+	exported, err := schema.StateValueToJSONMap(stateValue, ctyType)
+	if err != nil {
+		t.Fatalf("failed to convert state to export map: %v", err)
+	}
+
+	exportedDefinition := exported["definition"].([]interface{})[0].(map[string]interface{})
+	tool := exportedDefinition["tools"].([]interface{})[0].(map[string]interface{})
+	if tool["type"] != "ExternalA2AServer" || tool["output"] != "OrderStatus" {
+		t.Fatalf("unexpected exported A2A tool: %#v", tool)
+	}
+	input := tool["inputs"].([]interface{})[0].(map[string]interface{})
+	if input["target_name"] != "order_id" || input["source"] != "User" {
+		t.Errorf("unexpected exported A2A input: %#v", input)
+	}
+	toolError := tool["errors"].([]interface{})[0].(map[string]interface{})
+	if toolError["type"] != "OrderAgentFailed" {
+		t.Errorf("unexpected exported A2A error: %#v", toolError)
+	}
+	validation := tool["input_validation"].([]interface{})[0].(map[string]interface{})
+	if validation["if_condition"] != "order_id is not None" {
+		t.Errorf("unexpected exported A2A input validation: %#v", validation)
+	}
+
+	errorType := exportedDefinition["types"].([]interface{})[0].(map[string]interface{})
+	if errorType["type"] != "A2AError" ||
+		!reflect.DeepEqual(errorType["error_codes"], []interface{}{"AgentTimeout", "TaskFailed", "InvalidToolOutput", "RateLimited"}) ||
+		errorType["default_instruction"] != "Tell the customer the order agent is unavailable." {
+		t.Fatalf("unexpected exported A2AError type: %#v", errorType)
+	}
+}
+
 func TestUnitToolInputFallbackToFailureFalseAndNilHandling(t *testing.T) {
 	falseValue := false
 	flattened := flattenToolInputs([]AgenticVirtualAgentToolInput{
