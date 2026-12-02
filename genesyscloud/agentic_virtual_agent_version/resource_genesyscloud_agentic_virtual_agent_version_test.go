@@ -752,11 +752,14 @@ func TestAccResourceAgenticVirtualAgentVersionWithDynamicTurnInstructions(t *tes
 					resource.TestCheckResourceAttr(ResourceType+"."+versionResourceLabel, "definition.0.settings.0.dynamic_turn_instructions.0.repetition_check.0.type", "Agent"),
 					resource.TestCheckResourceAttr(ResourceType+"."+versionResourceLabel, "definition.0.settings.0.dynamic_turn_instructions.0.repetition_check.0.messages", "2"),
 					resource.TestCheckResourceAttr(ResourceType+"."+versionResourceLabel, "definition.0.settings.0.dynamic_turn_instructions.0.repetition_check.0.similarity", "Moderate"),
+					// comparison_method omitted in config -> defaults to Text
+					resource.TestCheckResourceAttr(ResourceType+"."+versionResourceLabel, "definition.0.settings.0.dynamic_turn_instructions.0.repetition_check.0.comparison_method", "Text"),
 					resource.TestCheckResourceAttr(ResourceType+"."+versionResourceLabel, "definition.0.settings.0.dynamic_turn_instructions.0.repetition_check.0.instruction", "Vary your language, tone, and structure substantially."),
 					// User repetition check
 					resource.TestCheckResourceAttr(ResourceType+"."+versionResourceLabel, "definition.0.settings.0.dynamic_turn_instructions.0.repetition_check.1.type", "User"),
 					resource.TestCheckResourceAttr(ResourceType+"."+versionResourceLabel, "definition.0.settings.0.dynamic_turn_instructions.0.repetition_check.1.messages", "3"),
-					resource.TestCheckResourceAttr(ResourceType+"."+versionResourceLabel, "definition.0.settings.0.dynamic_turn_instructions.0.repetition_check.1.similarity", "VeryStrict"),
+					resource.TestCheckResourceAttr(ResourceType+"."+versionResourceLabel, "definition.0.settings.0.dynamic_turn_instructions.0.repetition_check.1.comparison_method", "Semantic"),
+					resource.TestCheckResourceAttr(ResourceType+"."+versionResourceLabel, "definition.0.settings.0.dynamic_turn_instructions.0.repetition_check.1.similarity", "VeryLoose"),
 					resource.TestCheckResourceAttr(ResourceType+"."+versionResourceLabel, "definition.0.settings.0.dynamic_turn_instructions.0.repetition_check.1.instruction", "Acknowledge the repetition and try a different approach."),
 				),
 			},
@@ -778,7 +781,7 @@ func TestAccResourceAgenticVirtualAgentVersionWithDynamicTurnInstructions(t *tes
 }
 
 // generateVersionResourceWithDynamicTurnInstructions creates a version with two repetition checks
-// nested under settings.dynamic_turn_instructions (one Agent/Moderate, one User/VeryStrict).
+// nested under settings.dynamic_turn_instructions (one Agent/Moderate with default comparison method, one User/Semantic/VeryLoose).
 func generateVersionResourceWithDynamicTurnInstructions(resourceLabel, agentResourceLabel, role, instruction1 string) string {
 	return fmt.Sprintf(`resource "%s" "%s" {
 		agent_id = genesyscloud_agentic_virtual_agent.%s.id
@@ -803,7 +806,8 @@ func generateVersionResourceWithDynamicTurnInstructions(resourceLabel, agentReso
 					repetition_check {
 						type        = "User"
 						messages    = 3
-						similarity  = "VeryStrict"
+						comparison_method = "Semantic"
+						similarity  = "VeryLoose"
 						instruction = "Acknowledge the repetition and try a different approach."
 					}
 				}

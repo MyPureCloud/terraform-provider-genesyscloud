@@ -120,18 +120,28 @@ resource "genesyscloud_agentic_virtual_agent_version" "example_version" {
 
     settings {
       dynamic_turn_instructions {
+        # comparison_method is omitted, so it defaults to "Text" (Levenshtein-based literal comparison).
         repetition_check {
           type        = "Agent"
           messages    = 2
           similarity  = "Moderate"
           instruction = "Your last two responses were very similar. Vary your language, tone, and structure substantially."
         }
-
         repetition_check {
-          type        = "User"
-          messages    = 3
-          similarity  = "VeryStrict"
-          instruction = "The user keeps asking the same thing. Acknowledge the repetition and try a different approach or offer to escalate."
+          type              = "User"
+          messages          = 3
+          comparison_method = "Text"
+          similarity        = "VeryStrict"
+          instruction       = "The user keeps asking the same thing. Acknowledge the repetition and try a different approach or offer to escalate."
+        }
+        # Semantic comparison compares the meaning of messages and supports the VeryLoose, Loose,
+        # Moderate, Strict and VeryStrict similarity thresholds.
+        repetition_check {
+          type              = "User"
+          messages          = 3
+          comparison_method = "Semantic"
+          similarity        = "VeryLoose"
+          instruction       = "The user has said essentially the same thing several times. Acknowledge this directly and offer to transfer them to a human agent."
         }
       }
     }
