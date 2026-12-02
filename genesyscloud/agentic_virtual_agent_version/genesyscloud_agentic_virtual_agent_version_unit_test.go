@@ -440,8 +440,10 @@ func TestUnitA2AContractSchema(t *testing.T) {
 			t.Fatalf("expected near-miss error code %q to fail validation", code)
 		}
 	}
-	if _, errors := typeDefinitionResource().Schema["type"].ValidateFunc("a2aerror", "type"); len(errors) == 0 {
-		t.Fatal("expected near-miss type value \"a2aerror\" to fail validation")
+	for _, value := range []string{"a2aerror", "A2AError "} {
+		if _, errors := typeDefinitionResource().Schema["type"].ValidateFunc(value, "type"); len(errors) == 0 {
+			t.Fatalf("expected near-miss type value %q to fail validation", value)
+		}
 	}
 
 	descriptions := map[string]string{
