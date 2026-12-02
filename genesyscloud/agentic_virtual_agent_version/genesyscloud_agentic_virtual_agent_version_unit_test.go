@@ -434,6 +434,15 @@ func TestUnitA2AContractSchema(t *testing.T) {
 	if _, errors := errorCodeItemSchema.ValidateFunc("NotACode", "error_codes.0"); len(errors) == 0 {
 		t.Fatal("expected an error code outside the A2A and MCP lists to fail validation")
 	}
+	// Sage matches these values exactly, so plan-time validation must stay case- and whitespace-sensitive.
+	for _, code := range []string{"agenttimeout", "AgentTimeout "} {
+		if _, errors := errorCodeItemSchema.ValidateFunc(code, "error_codes.0"); len(errors) == 0 {
+			t.Fatalf("expected near-miss error code %q to fail validation", code)
+		}
+	}
+	if _, errors := typeDefinitionResource().Schema["type"].ValidateFunc("a2aerror", "type"); len(errors) == 0 {
+		t.Fatal("expected near-miss type value \"a2aerror\" to fail validation")
+	}
 
 	descriptions := map[string]string{
 		"tool inputs":              toolResource().Schema["inputs"].Description,
