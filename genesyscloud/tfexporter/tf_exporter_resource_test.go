@@ -43,6 +43,7 @@ import (
 	idpOkta "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/idp_okta"
 	idpOneLogin "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/idp_onelogin"
 	idpPing "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/idp_ping"
+	idpPurecloud "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/idp_purecloud"
 	idpSalesforce "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/idp_salesforce"
 	integration "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/integration"
 	integrationAction "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/integration_action"
@@ -184,6 +185,7 @@ func (r *registerTestInstance) registerTestResources() {
 	providerResources[idpOkta.ResourceType] = idpOkta.ResourceIdpOkta()
 	providerResources[idpOneLogin.ResourceType] = idpOneLogin.ResourceIdpOnelogin()
 	providerResources[idpPing.ResourceType] = idpPing.ResourceIdpPing()
+	providerResources[idpPurecloud.ResourceType] = idpPurecloud.ResourceIdpPurecloud()
 	providerResources[idpSalesforce.ResourceType] = idpSalesforce.ResourceIdpSalesforce()
 	providerResources[integration.ResourceType] = integration.ResourceIntegration()
 	providerResources[integrationAction.ResourceType] = integrationAction.ResourceIntegrationAction()
@@ -327,6 +329,7 @@ func (r *registerTestInstance) registerTestExporters() {
 	RegisterExporter(idpOkta.ResourceType, idpOkta.IdpOktaExporter())
 	RegisterExporter(idpOneLogin.ResourceType, idpOneLogin.IdpOneloginExporter())
 	RegisterExporter(idpPing.ResourceType, idpPing.IdpPingExporter())
+	RegisterExporter(idpPurecloud.ResourceType, idpPurecloud.IdpPurecloudExporter())
 	RegisterExporter(idpSalesforce.ResourceType, idpSalesforce.IdpSalesforceExporter())
 	RegisterExporter(integration.ResourceType, integration.IntegrationExporter())
 	RegisterExporter(integrationAction.ResourceType, integrationAction.IntegrationActionExporter())

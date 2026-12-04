@@ -66,6 +66,7 @@ import (
 	idpOkta "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/idp_okta"
 	idpOneLogin "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/idp_onelogin"
 	idpPing "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/idp_ping"
+	idpPurecloud "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/idp_purecloud"
 	idpSalesforce "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/idp_salesforce"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/integration"
 	integrationAction "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/integration_action"
@@ -335,6 +336,7 @@ func registerResources() {
 	idpOneLogin.SetRegistrar(regInstance)                                  //Registering idp onelogin
 	idpGeneric.SetRegistrar(regInstance)                                   //Registering idp generic
 	idpPing.SetRegistrar(regInstance)                                      //Registering idp ping
+	idpPurecloud.SetRegistrar(regInstance)                                 //Registering idp purecloud
 	idpGsuite.SetRegistrar(regInstance)                                    //Registering idp gsuite
 	integration.SetRegistrar(regInstance)                                  //Registering integrations
 	integrationCustomAuth.SetRegistrar(regInstance)                        //Registering integrations custom auth actions

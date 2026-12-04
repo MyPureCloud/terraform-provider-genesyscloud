@@ -4,6 +4,7 @@ import (
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util/lists"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util/resourcedata"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
@@ -22,7 +23,24 @@ func getOrganizationAuthenticationSettingsFromResourceData(d *schema.ResourceDat
 		DomainAllowlistEnabled:            platformclientv2.Bool(d.Get("domain_allowlist_enabled").(bool)),
 		DomainAllowlist:                   lists.BuildSdkStringListFromInterfaceArray(d, "domain_allowlist"),
 		IpAddressAllowlist:                lists.BuildSdkStringListFromInterfaceArray(d, "ip_address_allowlist"),
+		SsoLoginFirst:                     ssoLoginFirstFromConfig(d.GetRawConfig()),
 	}
+}
+
+// ssoLoginFirstFromConfig returns sso_login_first as set in the configuration, or nil when it is absent, null or
+// unknown there. The raw config is read rather than d.Get or d.GetOkExists because neither can tell an explicit
+// false from an omitted attribute, and an omitted attribute must leave the organization's current value unchanged
+// instead of resetting it to false. Null-safe for operations that run without a configuration, such as import.
+func ssoLoginFirstFromConfig(rawConfig cty.Value) *bool {
+	if rawConfig == cty.NilVal || !rawConfig.IsKnown() || rawConfig.IsNull() ||
+		!rawConfig.Type().IsObjectType() || !rawConfig.Type().HasAttribute("sso_login_first") {
+		return nil
+	}
+	ssoLoginFirst := rawConfig.GetAttr("sso_login_first")
+	if !ssoLoginFirst.IsKnown() || ssoLoginFirst.IsNull() {
+		return nil
+	}
+	return platformclientv2.Bool(ssoLoginFirst.True())
 }
 
 // getTimeOutSettingsFromResourceData maps timeout settings data from a schema ResourceData object to a platformclientv2.Idletokentimeout struct
