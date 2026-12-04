@@ -650,3 +650,43 @@ func assertJSONEqual(t *testing.T, actual, expected string) {
 		t.Fatalf("JSON mismatch\nactual:   %s\nexpected: %s", actual, expected)
 	}
 }
+
+// TestUnitRepetitionCheckComparisonMethod verifies comparison_method is sent on expand and that
+// flatten normalizes a missing API value to "Text".
+func TestUnitRepetitionCheckComparisonMethod(t *testing.T) {
+	input := map[string]interface{}{
+		"repetition_check": []interface{}{
+			map[string]interface{}{"type": "User", "messages": 3, "comparison_method": "Semantic", "similarity": "VeryLoose", "instruction": "a"},
+			map[string]interface{}{"type": "Agent", "messages": 2, "comparison_method": "Text", "similarity": "Moderate", "instruction": "b"},
+		},
+	}
+	dti := expandDynamicTurnInstructions(input)
+	if len(dti.RepetitionChecks) != 2 {
+		t.Fatalf("expected 2 checks, got %d", len(dti.RepetitionChecks))
+	}
+	if dti.RepetitionChecks[0].ComparisonMethod != "Semantic" || dti.RepetitionChecks[0].Similarity != "VeryLoose" {
+		t.Errorf("unexpected first check: %+v", dti.RepetitionChecks[0])
+	}
+	body, err := json.Marshal(dti)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"comparisonMethod":"Text"`) || !strings.Contains(string(body), `"comparisonMethod":"Semantic"`) {
+		t.Errorf("comparisonMethod missing from request body: %s", body)
+	}
+
+	// API omits comparisonMethod on read -> flatten reports Text.
+	flat := flattenDynamicTurnInstructions(&AgenticVirtualAgentDynamicTurnInstructions{
+		RepetitionChecks: []AgenticVirtualAgentRepetitionCheck{
+			{Type: "Agent", Messages: 2, Similarity: "Moderate", Instruction: "b"},
+			{Type: "User", Messages: 3, ComparisonMethod: "Semantic", Similarity: "Loose", Instruction: "a"},
+		},
+	})
+	checks := flat[0].(map[string]interface{})["repetition_check"].([]interface{})
+	if got := checks[0].(map[string]interface{})["comparison_method"]; got != "Text" {
+		t.Errorf("expected Text for missing API value, got %v", got)
+	}
+	if got := checks[1].(map[string]interface{})["comparison_method"]; got != "Semantic" {
+		t.Errorf("expected Semantic, got %v", got)
+	}
+}
