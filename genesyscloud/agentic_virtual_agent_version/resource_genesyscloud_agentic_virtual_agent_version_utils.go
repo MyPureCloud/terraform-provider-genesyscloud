@@ -81,12 +81,13 @@ type AgenticVirtualAgentGuardrailInstruction struct {
 
 // AgenticVirtualAgentTool represents any tool type.
 // Common fields: type, name, description, target, inputInstructions, outputInstructions
-// Inputs and inputValidation apply to DataAction, MCP, and Knowledge tools.
+// Inputs and inputValidation apply to DataAction, MCP, ExternalA2AServer, and Knowledge tools.
 // For Knowledge tools, inputs are dependency-only and are not sent to the knowledge service.
 // DataAction-specific: DataActionHttpError references
 // MCP-specific: McpError references
-// DataAction and MCP: contextRetentionEnabled, errors, inputs, output, inputValidation, schemas (computed)
-// ExternalA2AServer-specific: skills (computed)
+// ExternalA2AServer-specific: A2AError references, skills (computed)
+// DataAction and MCP: contextRetentionEnabled, schemas (computed)
+// DataAction, MCP, and ExternalA2AServer: errors, inputs, output, inputValidation
 type AgenticVirtualAgentTool struct {
 	Type                     string                                       `json:"type"`
 	Name                     string                                       `json:"name"`
