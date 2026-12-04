@@ -320,6 +320,12 @@ func buildSdkMediaSettingCallback(settings []interface{}) *platformclientv2.Call
 	callbackSettings.RetryDelaySeconds = resourcedata.GetNillableValueFromMap[int](settingsMap, "retry_delay_seconds", false)
 	callbackSettings.EdgeGroup = util.GetNillableDomainEntityRefFromMap(settingsMap, "edge_group_id")
 	callbackSettings.Site = util.GetNillableDomainEntityRefFromMap(settingsMap, "site_id")
+	// enable_agent_reservation has a schema Default of false, so, like enable_auto_dial_and_end
+	// above, an explicit/defaulted false must still be sent rather than treated as unset.
+	callbackSettings.EnableAgentReservation = resourcedata.GetNillableValueFromMap[bool](settingsMap, "enable_agent_reservation", true)
+	// max_callback_delay_hours has no schema Default and its valid range (1-720) excludes 0, so,
+	// like max_retry_count above, a 0 can only mean "unset" and is safely omitted.
+	callbackSettings.MaxCallbackDelayHours = resourcedata.GetNillableValueFromMap[int](settingsMap, "max_callback_delay_hours", false)
 
 	return &callbackSettings
 }
@@ -996,6 +1002,8 @@ func flattenMediaSettingCallback(settings *platformclientv2.Callbackmediasetting
 	resourcedata.SetMapValueIfNotNil(settingsMap, "retry_delay_seconds", settings.RetryDelaySeconds)
 	resourcedata.SetMapReferenceValueIfNotNil(settingsMap, "edge_group_id", settings.EdgeGroup)
 	resourcedata.SetMapReferenceValueIfNotNil(settingsMap, "site_id", settings.Site)
+	resourcedata.SetMapValueIfNotNil(settingsMap, "enable_agent_reservation", settings.EnableAgentReservation)
+	resourcedata.SetMapValueIfNotNil(settingsMap, "max_callback_delay_hours", settings.MaxCallbackDelayHours)
 
 	return []interface{}{settingsMap}
 }
