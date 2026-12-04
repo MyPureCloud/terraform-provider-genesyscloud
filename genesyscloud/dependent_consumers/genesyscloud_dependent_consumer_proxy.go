@@ -71,6 +71,35 @@ func newDependentConsumerProxy(ClientConfig *platformclientv2.Configuration) *De
 	return InternalProxy
 }
 
+// getDependencyTrackingTypeIds returns the ids of every object type Architect
+// dependency tracking supports (GET /api/v2/architect/dependencytracking/types).
+func (p *DependentConsumerProxy) getDependencyTrackingTypeIds() ([]string, error) {
+	const pageSize = 100
+	var ids []string
+	for pageNum := 1; ; pageNum++ {
+		listing, resp, err := p.ArchitectApi.GetArchitectDependencytrackingTypes(pageNum, pageSize)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get dependency tracking types (page %d): %w %v", pageNum, err, resp)
+		}
+		if listing == nil || listing.Entities == nil {
+			break
+		}
+		for _, t := range *listing.Entities {
+			if t.Id != nil {
+				ids = append(ids, *t.Id)
+			}
+		}
+		pageCount := 1
+		if listing.PageCount != nil {
+			pageCount = *listing.PageCount
+		}
+		if pageNum >= pageCount {
+			break
+		}
+	}
+	return ids, nil
+}
+
 func retrievePooledClientFn(ctx context.Context, method provider.GetCustomConfigFunc) (resourceExporter.ResourceIDMetaMap, *resourceExporter.DependencyResource, []string, diag.Diagnostics) {
 	resourceFunc := provider.GetAllWithPooledClientCustom(method)
 	// Pass the context through - don't replace it
