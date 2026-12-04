@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"reflect"
+	"strconv"
 	"time"
 
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util/lists"
@@ -277,6 +278,18 @@ func buildAssignMeteredAssignmentByAgent(assignments []interface{}, pp *policyPr
 			TimeZone:             &timeZone,
 		}
 
+		// Percentage sampling: a percentage of 0 means sampling is not used, so only send the values when set.
+		if percentage, ok := assignmentMap["percentage"].(float64); ok && percentage > 0 {
+			percentage32 := float32(percentage)
+			temp.Percentage = &percentage32
+		}
+		if minimum, ok := assignmentMap["minimum"].(int); ok && minimum > 0 {
+			temp.Minimum = &minimum
+		}
+		if agentConnectedTimeCriteria, ok := assignmentMap["agent_connected_time_criteria"].([]interface{}); ok {
+			temp.AgentConnectedTimeCriteria = buildDurationCondition(agentConnectedTimeCriteria)
+		}
+
 		// if evaluation form id is present, get the context id and build the evaluation form
 		if evaluationFormId != "" {
 			form, resp, err := pp.getFormsEvaluation(ctx, evaluationFormId)
@@ -290,6 +303,16 @@ func buildAssignMeteredAssignmentByAgent(assignments []interface{}, pp *policyPr
 		meteredAssignments = append(meteredAssignments, temp)
 	}
 	return nil, &meteredAssignments
+}
+
+// float32ToFloat64 widens a float32 using its shortest decimal form so 33.3 stays 33.3
+// instead of becoming 33.29999923706055, which would show as a perpetual diff against config.
+func float32ToFloat64(f float32) float64 {
+	widened, err := strconv.ParseFloat(strconv.FormatFloat(float64(f), 'f', -1, 32), 64)
+	if err != nil {
+		return float64(f)
+	}
+	return widened
 }
 
 func flattenAssignMeteredAssignmentByAgent(assignments *[]platformclientv2.Meteredassignmentbyagent, pp *policyProxy, ctx context.Context) (error, []interface{}) {
@@ -325,6 +348,12 @@ func flattenAssignMeteredAssignmentByAgent(assignments *[]platformclientv2.Meter
 
 		resourcedata.SetMapInterfaceArrayWithFuncIfNotNil(assignmentMap, "time_interval", assignment.TimeInterval, flattenAgentTimeInterval)
 		resourcedata.SetMapValueIfNotNil(assignmentMap, "time_zone", assignment.TimeZone)
+
+		if assignment.Percentage != nil {
+			assignmentMap["percentage"] = float32ToFloat64(*assignment.Percentage)
+		}
+		resourcedata.SetMapValueIfNotNil(assignmentMap, "minimum", assignment.Minimum)
+		resourcedata.SetMapInterfaceArrayWithFuncIfNotNil(assignmentMap, "agent_connected_time_criteria", assignment.AgentConnectedTimeCriteria, flattenDurationCondition)
 
 		meteredAssignments = append(meteredAssignments, assignmentMap)
 	}

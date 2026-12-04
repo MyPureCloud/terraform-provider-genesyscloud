@@ -26,6 +26,13 @@ resource "genesyscloud_recording_media_retention_policy" "example_media_retentio
         assign_metered_assignment_by_agent {
           evaluator_ids          = [genesyscloud_user.evaluator_user.id]
           max_number_evaluations = 1
+          percentage             = 25 // percentage sampling; when set (above 0), it is used instead of max_number_evaluations
+          minimum                = 1  // minimum evaluations to create when percentage sampling is used
+          agent_connected_time_criteria {
+            duration_target = "DURATION_RANGE"
+            duration_range  = "3600000/89999000" // start/end in milliseconds; this is what the UI sends for "Over 1 hour"
+            duration_mode   = "Over"
+          }
           evaluation_form_id     = genesyscloud_quality_forms_evaluation.example_evaluation_form.id
           time_interval {
             months = 1
