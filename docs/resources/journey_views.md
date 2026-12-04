@@ -71,10 +71,11 @@ resource "genesyscloud_journey_views" "journey_view" {
       type = "And"
       predicates {
 
-        dimension = "channels"
-        values    = ["CALLBACK", "CALL"]
-        operator  = "Matches"
-        no_value  = false
+        dimension      = "channels"
+        values         = ["CALLBACK", "CALL"]
+        operator       = "Matches"
+        array_operator = "MatchAll"
+        no_value       = false
       }
     }
     followed_by {
@@ -395,6 +396,7 @@ Required:
 
 Optional:
 
+- `array_operator` (String) Optional operator on how to match array attributes, default is MatchAny. Valid values: MatchAny, MatchAll, MatchOnly. Defaults to `MatchAny`.
 - `no_value` (Boolean) set this to true if no specific value to be considered.
 - `operator` (String) Optional operator, default is Matches. Valid values: Matches.Valid values: Matches, NotMatches. Defaults to `Matches`.
 
