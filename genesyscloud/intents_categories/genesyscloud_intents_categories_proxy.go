@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/provider"
 )
 
@@ -56,11 +56,7 @@ func newIntentCategoryProxy(clientConfig *platformclientv2.Configuration) *inten
 // getIntentCategoryProxy acts as a singleton to for the internalProxy.  It also ensures
 // that we can still proxy our tests by directly setting internalProxy package variable
 func getIntentCategoryProxy(clientConfig *platformclientv2.Configuration) *intentCategoryProxy {
-	if internalProxy == nil {
-		internalProxy = newIntentCategoryProxy(clientConfig)
-	}
-
-	return internalProxy
+	return provider.SingletonOrFresh(&internalProxy, clientConfig, newIntentCategoryProxy)
 }
 
 // createIntentCategory creates a Genesys Cloud intent category
@@ -183,7 +179,7 @@ func getIntentCategoryIdByNameFn(ctx context.Context, p *intentCategoryProxy, na
 // getIntentCategoryByIdFn is an implementation of the function to get a Genesys Cloud intent category by Id
 func getIntentCategoryByIdFn(ctx context.Context, p *intentCategoryProxy, id string) (*platformclientv2.Intentscategory, *platformclientv2.APIResponse, error) {
 	ctx = provider.EnsureResourceContext(ctx, ResourceType)
-	return p.intentsApi.GetIntentsCategory(id)
+	return p.intentsApi.GetIntentsCategory(id, false)
 }
 
 // updateIntentCategoryFn is an implementation of the function to update a Genesys Cloud intent category

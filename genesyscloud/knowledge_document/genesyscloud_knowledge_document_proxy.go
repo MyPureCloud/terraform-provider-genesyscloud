@@ -15,7 +15,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 var internalProxy *knowledgeDocumentProxy
@@ -89,11 +89,7 @@ func newKnowledgeDocumentProxy(clientConfig *platformclientv2.Configuration) *kn
 }
 
 func GetKnowledgeDocumentProxy(clientConfig *platformclientv2.Configuration) *knowledgeDocumentProxy {
-	if internalProxy == nil {
-		internalProxy = newKnowledgeDocumentProxy(clientConfig)
-	}
-
-	return internalProxy
+	return provider.SingletonOrFresh(&internalProxy, clientConfig, newKnowledgeDocumentProxy)
 }
 
 func (p *knowledgeDocumentProxy) getKnowledgeDocumentByTitle(ctx context.Context, title string, knowledgeBaseName string, categoryName string) (string, bool, *platformclientv2.APIResponse, error) {

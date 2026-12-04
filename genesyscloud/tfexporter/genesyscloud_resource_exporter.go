@@ -42,7 +42,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/mohae/deepcopy"
 
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 /*
@@ -108,6 +108,9 @@ type GenesysCloudResourceExporter struct {
 	// resourceExportedForMrMo stores the schema.ResourceData object of the resource that was exported to Mr Mo
 	resourceExportedForMrMo  *schema.ResourceData
 	resourcesExportedForMrMo *map[string][]*schema.ResourceData
+	// mrmoExportedAsData holds, per resource type, the ids of the instances exported to Mr Mo as
+	// data sources. Guarded by resourcesExportedForMrMoMutex.
+	mrmoExportedAsData map[string]map[string]struct{}
 
 	meta                  interface{}
 	provider              *schema.Provider
@@ -363,6 +366,10 @@ func (g *GenesysCloudResourceExporter) Export() (diagErr diag.Diagnostics) {
 	// after the initial populateConfigExcluded call, meaning their exclusions
 	// were never applied to the exporter instances used during sanitization.
 	diagErr = append(diagErr, g.removeUserDefinedExcludedAttributesFromConfigMaps()...)
+
+	// Step #6.6 Make users that share a DID with an IVR depend on that IVR, so the IVR is created first.
+	// This runs after exclude_attributes is applied, so excluded dnis or addresses are not matched.
+	diagErr = append(diagErr, g.addSharedDidDependencies()...)
 
 	// Step #7 Write the terraform state file along with either the HCL or JSON
 	diagErr = append(diagErr, g.generateOutputFiles()...)
@@ -1819,6 +1826,7 @@ func (g *GenesysCloudResourceExporter) buildSanitizedResourceMaps(exporters map[
 
 			tflog.Info(g.ctx, fmt.Sprintf("Getting all resources for type %s", resourceType))
 			exporter.FilterResource = g.resourceFilter
+			exporter.FilterByID = isFilterByID(g.resourceFilter)
 
 			// Retry the GetAll functions at least three times (in case of transient errors)
 			maxRetries := 3
@@ -2073,8 +2081,11 @@ func (g *GenesysCloudResourceExporter) getResourcesForType(resType string, schem
 
 				blockType := ""
 
+				// resourceState is what gets written out. instanceState is also wrapped by the
+				// schema.ResourceData that Mr Mo receives, so it must keep the instance's own
+				// attributes: the data source copy is built separately.
+				resourceState := instanceState
 				if g.isDataSource(resType, resMeta.BlockLabel, resMeta.OriginalLabel) {
-					attributes := make(map[string]string)
 					g.exMutex.Lock()
 					resData := schemaProvider.DataSourcesMap[resType]
 					g.exMutex.Unlock()
@@ -2084,19 +2095,18 @@ func (g *GenesysCloudResourceExporter) getResourcesForType(resType string, schem
 					}
 
 					ctyType = resData.CoreConfigSchema().ImpliedType()
-					for attr, _ := range resData.SchemaMap() {
-						key, val := exporter.DataResolver(instanceState, attr)
-						attributes[key] = val
-					}
-					instanceState.Attributes = attributes
+					resourceState = dataSourceInstanceState(exporter, resData, instanceState)
 					blockType = "data"
+					if mrmo.IsActive() {
+						g.recordMrMoExportedAsData(resType, instanceState.ID)
+					}
 				}
 				tflog.Debug(g.ctx, fmt.Sprintf("Finished processing schema attributes for resource ID: %s", id))
 
 				tflog.Trace(g.ctx, fmt.Sprintf("Creating ResourceInfo for resource ID: %s", id))
 				select {
 				case resourceChan <- resourceExporter.ResourceInfo{
-					State:         instanceState,
+					State:         resourceState,
 					BlockLabel:    resMeta.BlockLabel,
 					Type:          resType,
 					CtyType:       ctyType,
@@ -2262,15 +2272,35 @@ func (g *GenesysCloudResourceExporter) getResourcesForType(resType string, schem
 	tflog.Warn(g.ctx, fmt.Sprintf("Collected %d errors for resource type %s", len(erroredResources), resType))
 	// Store errored resources in the exporter for later reporting
 	if len(erroredResources) > 0 {
-		g.resourceErrorsMutex.Lock()
-		g.resourceErrors[resType] = erroredResources
-		g.resourceErrorsMutex.Unlock()
+		g.recordResourceErrors(resType, erroredResources)
 		tflog.Warn(g.ctx, fmt.Sprintf("Export completed for %s with %d errors out of %d resources", resType, len(erroredResources), lenResources))
 	} else {
 		tflog.Info(g.ctx, fmt.Sprintf("Export completed successfully for %s: %d resources successfully exported", resType, len(resources)))
 	}
 
 	return resources, nil
+}
+
+// recordResourceErrors stores the instances of resType that could not be read.
+// The map is initialized lazily because Export() seeds it but the MrMo entrypoints
+// never call Export(), so without this the first errored resource on those paths
+// panicked writing to a nil map.
+func (g *GenesysCloudResourceExporter) recordResourceErrors(resType string, errs []ResourceErrorInfo) {
+	g.resourceErrorsMutex.Lock()
+	defer g.resourceErrorsMutex.Unlock()
+	if g.resourceErrors == nil {
+		g.resourceErrors = make(map[string][]ResourceErrorInfo)
+	}
+	g.resourceErrors[resType] = errs
+}
+
+// resourceErrorsForType returns the read failures recorded for resType. Export()'s
+// step #9 reporting is unreachable from the MrMo entrypoints, so this is the only
+// way those failures leave the exporter.
+func (g *GenesysCloudResourceExporter) resourceErrorsForType(resType string) []ResourceErrorInfo {
+	g.resourceErrorsMutex.RLock()
+	defer g.resourceErrorsMutex.RUnlock()
+	return g.resourceErrors[resType]
 }
 
 // collectSchemaBasedExcludedAttributes handles determining if any attributes should be excluded based on schema characteristics (i.e. computed, deprecated, etc)
@@ -2701,6 +2731,15 @@ func (g *GenesysCloudResourceExporter) sanitizeConfigMap(
 	return unresolvableAttrs, true
 }
 
+// shouldResolveToDataSource returns true when a ResolveToDataSourceFunc result should be applied.
+// By default, data source resolution only runs when the target type is listed in replace_with_datasource.
+func (g *GenesysCloudResourceExporter) shouldResolveToDataSource(resolver *resourceExporter.RefAttrCustomResolver, dsType, dsLabel string) bool {
+	if resolver.AlwaysResolveToDataSource {
+		return true
+	}
+	return g.isDataSource(dsType, dsLabel, "")
+}
+
 // resolveValueToDataSource invokes a custom resolver method to add a data source to the export and
 // update an attribute to reference the data source
 func (g *GenesysCloudResourceExporter) resolveValueToDataSource(exporter *resourceExporter.ResourceExporter, configMap map[string]any, attribute string, originalValue any) {
@@ -2716,7 +2755,7 @@ func (g *GenesysCloudResourceExporter) resolveValueToDataSource(exporter *resour
 
 	sdkConfig := g.meta.(*provider.ProviderMeta).ClientConfig
 	dataSourceType, dataSourceLabel, dataSourceConfig, resolve := resolveToDataSourceFunc(configMap, originalValue, sdkConfig)
-	if !resolve {
+	if !resolve || !g.shouldResolveToDataSource(refAttrCustomResolver, dataSourceType, dataSourceLabel) {
 		return
 	}
 
@@ -2882,7 +2921,7 @@ func (g *GenesysCloudResourceExporter) sanitizeConfigArray(
 					if refAttrCustomResolver, ok := exporter.CustomAttributeResolver[currAttr]; ok && refAttrCustomResolver.ResolveToDataSourceFunc != nil {
 						sdkConfig := g.meta.(*provider.ProviderMeta).ClientConfig
 						dsType, dsLabel, dsConfig, resolve := refAttrCustomResolver.ResolveToDataSourceFunc(nil, strVal, sdkConfig)
-						if resolve {
+						if resolve && g.shouldResolveToDataSource(refAttrCustomResolver, dsType, dsLabel) {
 							g.addToDataSourceMaps(dsType, dsLabel, dsConfig)
 							referenceVal = fmt.Sprintf("${data.%s.%s.id}", dsType, dsLabel)
 						}

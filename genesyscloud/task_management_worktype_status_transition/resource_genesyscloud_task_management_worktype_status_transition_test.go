@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 /*
@@ -266,7 +266,7 @@ func testVerifyTaskManagementWorktypeStatusDestroyed(state *terraform.State) err
 			continue
 		}
 
-		worktypeId, statusId := splitWorktypeStatusTerraformTransitionId(res.Primary.ID)
+		worktypeId, statusId := SplitWorktypeStatusTerraformTransitionId(res.Primary.ID)
 		worktypeStatus, resp, err := taskManagementApi.GetTaskmanagementWorktypeStatus(worktypeId, statusId)
 		if worktypeStatus != nil {
 			return fmt.Errorf("task management worktype status (%s) still exists", res.Primary.ID)

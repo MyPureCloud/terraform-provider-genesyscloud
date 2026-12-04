@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/provider"
 )
 
@@ -65,11 +65,7 @@ func newCustomerIntentProxy(clientConfig *platformclientv2.Configuration) *custo
 // getCustomerIntentProxy acts as a singleton to for the internalProxy.  It also ensures
 // that we can still proxy our tests by directly setting internalProxy package variable
 func getCustomerIntentProxy(clientConfig *platformclientv2.Configuration) *customerIntentProxy {
-	if internalProxy == nil {
-		internalProxy = newCustomerIntentProxy(clientConfig)
-	}
-
-	return internalProxy
+	return provider.SingletonOrFresh(&internalProxy, clientConfig, newCustomerIntentProxy)
 }
 
 // createCustomerIntent creates a Genesys Cloud customer intent
@@ -202,7 +198,7 @@ func getCustomerIntentIdByNameFn(ctx context.Context, p *customerIntentProxy, na
 // getCustomerIntentByIdFn is an implementation of the function to get a Genesys Cloud customer intent by Id
 func getCustomerIntentByIdFn(ctx context.Context, p *customerIntentProxy, id string) (*platformclientv2.Customerintentresponse, *platformclientv2.APIResponse, error) {
 	ctx = provider.EnsureResourceContext(ctx, ResourceType)
-	return p.intentsApi.GetIntentsCustomerintent(id)
+	return p.intentsApi.GetIntentsCustomerintent(id, false)
 }
 
 // updateCustomerIntentFn is an implementation of the function to update a Genesys Cloud customer intent

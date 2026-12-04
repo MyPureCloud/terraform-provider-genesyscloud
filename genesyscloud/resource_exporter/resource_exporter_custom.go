@@ -9,17 +9,20 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/mrmo"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util/constants"
 
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
-// SpeechAndTextAnalyticsTopicIdResolver resolves an STT topic GUID into a data source reference.
+// SpeechAndTextAnalyticsTopicIdResolver resolves an STT topic GUID into a data source reference
+// when genesyscloud_speechandtextanalytics_topic is listed in replace_with_datasource.
 // It queries GET /api/v2/speechandtextanalytics/topics/{topicId} to retrieve name + dialect and emits:
 //
 //	data "genesyscloud_speechandtextanalytics_topic" "<name>_<dialect>" { name = "...", dialect = "..." }
 //
-// and updates the referencing field to use data source ID.
+// and updates the referencing field to use data source ID. When replace_with_datasource is not set,
+// unresolved topic references remain as raw GUIDs.
 func SpeechAndTextAnalyticsTopicIdResolver(configMap map[string]interface{}, value any, sdkConfig *platformclientv2.Configuration) (dsType string, dsID string, dsConfig map[string]interface{}, resolve bool) {
 	topicId, _ := value.(string)
 	if !isValidGuid(topicId) {
@@ -137,7 +140,17 @@ func OmitUnresolvedGuidFromConfigMap(configMap map[string]interface{}, attribute
 
 // RemoveUnresolvedScriptGuidsResolver removes default_script_ids entries that could not be resolved
 // to an exported genesyscloud_script resource (e.g. built-in or unpublished scripts that 404).
+//
+// Skipped when MRMO is driving the export. "Resolved" here means converted into a "${...}"
+// Terraform reference, which only happens on the standard file-export path. MRMO never does that
+// substitution -- it exports the raw GUID and resolves source-to-target IDs separately, on apply,
+// via its own archetype/replica mapping (see genesyscloud/mrmo). Every script GUID would therefore
+// look "unresolved" to this function under MRMO, stripping default_script_ids from every
+// MRMO-replicated queue instead of only the built-in/unpublished scripts this was written to catch.
 func RemoveUnresolvedScriptGuidsResolver(configMap map[string]interface{}, exporters map[string]*ResourceExporter, resourceLabel string) error {
+	if mrmo.IsActive() {
+		return nil
+	}
 	innerMap, ok := configMap["default_script_ids"].(map[string]interface{})
 	if !ok {
 		return nil

@@ -3,7 +3,7 @@ package routing_queue_identity_resolution
 import (
 	"context"
 
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/provider"
 	routingQueue "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/routing_queue"
 )
@@ -44,10 +44,7 @@ func newRoutingQueueIdentityResolutionProxy(clientConfig *platformclientv2.Confi
 }
 
 func getRoutingQueueIdentityResolutionProxy(clientConfig *platformclientv2.Configuration) *routingQueueIdentityResolutionProxy {
-	if internalProxy == nil {
-		internalProxy = newRoutingQueueIdentityResolutionProxy(clientConfig)
-	}
-	return internalProxy
+	return provider.SingletonOrFresh(&internalProxy, clientConfig, newRoutingQueueIdentityResolutionProxy)
 }
 
 func (p *routingQueueIdentityResolutionProxy) getRoutingQueueIdentityResolution(ctx context.Context, queueId string) (*platformclientv2.Identityresolutionqueueconfig, *platformclientv2.APIResponse, error) {
@@ -77,5 +74,5 @@ func putRoutingQueueIdentityResolutionFn(ctx context.Context, p *routingQueueIde
 func getRoutingQueueByIdFn(ctx context.Context, p *routingQueueIdentityResolutionProxy, queueId string) (*platformclientv2.Queue, *platformclientv2.APIResponse, error) {
 	// Set resource context for SDK debug logging
 	ctx = provider.EnsureResourceContext(ctx, ResourceType)
-	return p.routingApi.GetRoutingQueue(queueId, nil)
+	return p.routingApi.GetRoutingQueue(queueId, nil, false)
 }

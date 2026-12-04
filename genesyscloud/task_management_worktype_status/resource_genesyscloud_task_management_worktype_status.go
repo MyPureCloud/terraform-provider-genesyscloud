@@ -15,7 +15,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/provider"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util"
@@ -121,7 +121,7 @@ func createTaskManagementWorktypeStatus(ctx context.Context, d *schema.ResourceD
 		return diagErr
 	}
 
-	d.SetId(worktypeId + "/" + *workitemStatus.Id)
+	d.SetId(BuildWorktypeStatusTerraformId(worktypeId, *workitemStatus.Id))
 
 	if autoTerminate := resourcedata.GetNillableBool(d, "auto_terminate_workitem"); autoTerminate != nil {
 		statusId := *workitemStatus.Id

@@ -17,7 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 func TestAccResourceArchitectIvrConfigBasic(t *testing.T) {
@@ -224,7 +224,7 @@ func TestAccResourceArchitectIvrConfigDnisOverload(t *testing.T) {
 	*/
 	lastNumber, err := getLastDidNumberAsInteger()
 	if err == nil {
-		startNumber = lastNumber + 1000
+		startNumber = lastNumber + 1000 + (rand.Intn(100) * 1000)
 		endNumber = startNumber + didRangeLength
 		startNumberStr = fmt.Sprintf("+%v", startNumber)
 		endNumberStr = fmt.Sprintf("+%v", endNumber)

@@ -14,7 +14,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 // anchoredPrefixRegex captures the literal prefix of a "^"-anchored pattern.
@@ -23,12 +23,15 @@ var anchoredPrefixRegex = regexp.MustCompile(`^\^([0-9A-Za-z_-]+)`)
 // blockLabelSanitizer is reused across tableMatchesFilter calls to avoid rebuilding it per table.
 var blockLabelSanitizer = resourceExporter.NewSanitizerProvider()
 
-// Row IDs structured as {table-id}/{key-value}
-func createDatatableRowId(tableId string, keyVal string) string {
+// CreateDatatableRowId builds the architect_datatable_row composite resource ID, which is
+// always in the format <table-id>/<key-value>.
+func CreateDatatableRowId(tableId string, keyVal string) (rowId string) {
 	return strings.Join([]string{tableId, keyVal}, "/")
 }
 
-func splitDatatableRowId(rowId string) (string, string) {
+// SplitDatatableRowId splits the architect_datatable_row composite resource ID, which is
+// always in the format <table-id>/<key-value>, back into its parts.
+func SplitDatatableRowId(rowId string) (tableId string, keyVal string) {
 	split := strings.SplitN(rowId, "/", 2)
 	if len(split) == 2 {
 		return split[0], split[1]
@@ -66,7 +69,7 @@ func customizeDatatableRowDiff(ctx context.Context, diff *schema.ResourceDiff, m
 
 	tableId := diff.Get("datatable_id").(string)
 	keyStr := diff.Get("key_value").(string)
-	id := createDatatableRowId(tableId, keyStr)
+	id := CreateDatatableRowId(tableId, keyStr)
 
 	propertiesJson := diff.Get("properties_json").(string)
 
