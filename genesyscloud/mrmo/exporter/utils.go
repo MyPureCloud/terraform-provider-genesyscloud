@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/provider"
 )
 
@@ -109,7 +109,7 @@ func CreateClientConfig(creds Credentials) (_ *platformclientv2.Configuration, e
 	// NewAPIClient reuses the existing HTTP client, so the connection pool is preserved.
 	config.APIClient = platformclientv2.NewAPIClient(&config)
 
-	err = config.AuthorizeClientCredentials(creds.ClientId, creds.ClientSecret)
+	err = provider.AuthorizeClientCredentials(&config, creds.ClientId, creds.ClientSecret)
 	return &config, err
 }
 

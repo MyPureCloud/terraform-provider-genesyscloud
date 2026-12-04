@@ -8,7 +8,7 @@ import (
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util/lists"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 func flattenSubjectRoles(d *schema.ResourceData, p *groupRolesProxy) (*schema.Set, *platformclientv2.APIResponse, error) {
@@ -17,7 +17,7 @@ func flattenSubjectRoles(d *schema.ResourceData, p *groupRolesProxy) (*schema.Se
 		return nil, resp, fmt.Errorf("error getting assigned grants %s", diagErr)
 	}
 
-	homeDivId, err := util.GetHomeDivisionID()
+	homeDivId, err := util.GetHomeDivisionIDWithConfig(p.clientConfig)
 	if err != nil {
 		return nil, nil, fmt.Errorf("error getting home division id %v", err)
 	}
@@ -103,7 +103,7 @@ func addDivisionIdsSetToRole(d *schema.ResourceData, divIdsFromApi *schema.Set, 
 }
 
 // getExistingAndConfigGrants is used to generate the existing and config grants for the resource
-func getExistingAndConfigGrants(grants []platformclientv2.Authzgrant, rolesConfig *schema.Set) ([]string, []string, error) {
+func getExistingAndConfigGrants(sdkConfig *platformclientv2.Configuration, grants []platformclientv2.Authzgrant, rolesConfig *schema.Set) ([]string, []string, error) {
 	rolesList := rolesConfig.List()
 	var existingGrants []string
 
@@ -116,7 +116,7 @@ func getExistingAndConfigGrants(grants []platformclientv2.Authzgrant, rolesConfi
 	}
 
 	var configGrants []string
-	homeDiv, err := util.GetHomeDivisionID()
+	homeDiv, err := util.GetHomeDivisionIDWithConfig(sdkConfig)
 
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get home division ID %v", err)

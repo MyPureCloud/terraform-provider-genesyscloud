@@ -13,7 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -441,15 +441,15 @@ func TestUnitBuildSdkMediaSettingCallback(t *testing.T) {
 				},
 			},
 			expected: &platformclientv2.Callbackmediasettings{
-				AlertingTimeoutSeconds:       platformclientv2.Int(0),
-				ServiceLevel:                 &platformclientv2.Servicelevel{Percentage: platformclientv2.Float64(0), DurationMs: platformclientv2.Int(0)},
+				AlertingTimeoutSeconds:       nil,
+				ServiceLevel:                 nil,
 				EnableAutoAnswer:             platformclientv2.Bool(false),
 				AutoEndDelaySeconds:          platformclientv2.Int(0),
 				AutoDialDelaySeconds:         platformclientv2.Int(0),
 				EnableAutoDialAndEnd:         platformclientv2.Bool(false),
 				Mode:                         nil,
-				AutoAnswerAlertToneSeconds:   platformclientv2.Float64(0),
-				ManualAnswerAlertToneSeconds: platformclientv2.Float64(0),
+				AutoAnswerAlertToneSeconds:   nil,
+				ManualAnswerAlertToneSeconds: nil,
 				PacingModifier:               nil,
 				LiveVoiceReactionType:        nil,
 				LiveVoiceFlow:                nil,

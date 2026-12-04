@@ -12,7 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/consistency_checker"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/provider"
 	resourceExporter "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/resource_exporter"
@@ -153,6 +153,16 @@ func omittedContextRetentionPaths(definition *AgenticVirtualAgentVersionDefiniti
 // nested boolean and false as the same value, so the marker makes Terraform
 // detect the change.
 func customizeAgenticVirtualAgentVersionDiff(_ context.Context, diff *schema.ResourceDiff, _ interface{}) error {
+	if err := validateComfortStatementConfiguration(diff.GetRawConfig()); err != nil {
+		return err
+	}
+
+	if rawConfigDefinitionIsWhollyKnown(diff.GetRawConfig()) {
+		if err := validateFallbackToFailureInputs(diff.Get("definition")); err != nil {
+			return err
+		}
+	}
+
 	// When a resource is created, the marker is set after the API request succeeds.
 	// This check is only needed for existing resources.
 	if diff.Id() == "" {
@@ -179,6 +189,165 @@ func customizeAgenticVirtualAgentVersionDiff(_ context.Context, diff *schema.Res
 	}
 
 	return diff.SetNew(contextRetentionPresenceAttribute, configuredPresence)
+}
+
+// The API strips settings.comfortStatement when any tool has a ComfortStatement built-in, so
+// configuring both would never converge.
+func validateComfortStatementConfiguration(rawConfig cty.Value) error {
+	if !rawConfigHasComfortStatementBuiltin(rawConfigTools(rawConfig)) {
+		return nil
+	}
+	if !rawConfigHasV1ComfortStatement(rawConfig) {
+		return nil
+	}
+	return fmt.Errorf("definition.settings.comfort_statement cannot be set when a tool has a %s built-in input instruction: "+
+		"a contextual comfort statement on any tool disables the version-level comfort statement for the whole virtual agent. "+
+		"Remove the settings.comfort_statement block", builtinInputInstructionTypeComfortStatement)
+}
+
+func rawConfigHasComfortStatementBuiltin(tools []cty.Value) bool {
+	for _, tool := range tools {
+		if tool.IsNull() || !tool.IsKnown() || !tool.Type().IsObjectType() || !tool.Type().HasAttribute("builtin_input_instructions") {
+			continue
+		}
+		builtins := tool.GetAttr("builtin_input_instructions")
+		if builtins.IsNull() || !builtins.IsKnown() || !builtins.CanIterateElements() {
+			continue
+		}
+		for _, builtin := range builtins.AsValueSlice() {
+			if builtin.IsNull() || !builtin.IsKnown() || !builtin.Type().IsObjectType() || !builtin.Type().HasAttribute("type") {
+				continue
+			}
+			builtinType := builtin.GetAttr("type")
+			if builtinType.IsNull() || !builtinType.IsKnown() || !builtinType.Type().Equals(cty.String) {
+				continue
+			}
+			if builtinType.AsString() == builtinInputInstructionTypeComfortStatement {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func rawConfigHasV1ComfortStatement(rawConfig cty.Value) bool {
+	if rawConfig.IsNull() || !rawConfig.IsKnown() || !rawConfig.Type().IsObjectType() || !rawConfig.Type().HasAttribute("definition") {
+		return false
+	}
+	definition := rawConfig.GetAttr("definition")
+	if definition.IsNull() || !definition.IsKnown() || !definition.CanIterateElements() || definition.LengthInt() == 0 {
+		return false
+	}
+	definitionBlock := definition.AsValueSlice()[0]
+	if definitionBlock.IsNull() || !definitionBlock.IsKnown() || !definitionBlock.Type().IsObjectType() || !definitionBlock.Type().HasAttribute("settings") {
+		return false
+	}
+	settings := definitionBlock.GetAttr("settings")
+	if settings.IsNull() || !settings.IsKnown() || !settings.CanIterateElements() || settings.LengthInt() == 0 {
+		return false
+	}
+	settingsBlock := settings.AsValueSlice()[0]
+	if settingsBlock.IsNull() || !settingsBlock.IsKnown() || !settingsBlock.Type().IsObjectType() || !settingsBlock.Type().HasAttribute("comfort_statement") {
+		return false
+	}
+	comfortStatement := settingsBlock.GetAttr("comfort_statement")
+	return !comfortStatement.IsNull() && comfortStatement.IsKnown() && comfortStatement.CanIterateElements() && comfortStatement.LengthInt() > 0
+}
+
+const v1ComfortStatementEnabledPath = "definition.0.settings.0.comfort_statement.0.enabled"
+
+func hasContextualComfortStatement(tools []AgenticVirtualAgentTool) bool {
+	for _, tool := range tools {
+		for _, builtin := range tool.BuiltinInputInstructions {
+			if builtin.Type == builtinInputInstructionTypeComfortStatement {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// rawConfigDefinitionIsWhollyKnown prevents nested unknown values from being read as zero values
+// during CustomizeDiff validation.
+func rawConfigDefinitionIsWhollyKnown(rawConfig cty.Value) bool {
+	if rawConfig.IsNull() || !rawConfig.IsKnown() || !rawConfig.Type().IsObjectType() || !rawConfig.Type().HasAttribute("definition") {
+		return false
+	}
+	definition := rawConfig.GetAttr("definition")
+	return !definition.IsNull() && definition.IsWhollyKnown()
+}
+
+// validateFallbackToFailureInputs applies the public-api preconditions for fallbackToFailure.
+// The field only has behavior when true, so false and omitted values do not need validation.
+func validateFallbackToFailureInputs(definitionValue interface{}) error {
+	definitions, ok := definitionValue.([]interface{})
+	if !ok || len(definitions) == 0 || definitions[0] == nil {
+		return nil
+	}
+	definition, ok := definitions[0].(map[string]interface{})
+	if !ok {
+		return nil
+	}
+
+	typeDefinitions := make(map[string]map[string]interface{})
+	if types, ok := definition["types"].([]interface{}); ok {
+		for _, typeValue := range types {
+			typeDefinition, ok := typeValue.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			name, _ := typeDefinition["name"].(string)
+			if name != "" {
+				typeDefinitions[name] = typeDefinition
+			}
+		}
+	}
+
+	tools, _ := definition["tools"].([]interface{})
+	for toolIndex, toolValue := range tools {
+		tool, ok := toolValue.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		inputs, _ := tool["inputs"].([]interface{})
+		for inputIndex, inputValue := range inputs {
+			input, ok := inputValue.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			fallbackToFailure, _ := input["fallback_to_failure"].(bool)
+			if !fallbackToFailure {
+				continue
+			}
+
+			path := fmt.Sprintf("definition.0.tools.%d.inputs.%d.fallback_to_failure", toolIndex, inputIndex)
+			fallbackToUser, _ := input["fallback_to_user"].(bool)
+			if fallbackToUser {
+				return fmt.Errorf("%s cannot be true when fallback_to_user is true", path)
+			}
+			source, _ := input["source"].(string)
+			if source != "External" {
+				return fmt.Errorf("%s requires source to be External", path)
+			}
+			required, _ := input["required"].(bool)
+			if !required {
+				return fmt.Errorf("%s requires required to be true", path)
+			}
+
+			typeName, _ := input["type"].(string)
+			typeDefinition, found := typeDefinitions[typeName]
+			if !found {
+				return fmt.Errorf("%s requires input type %q to be defined as an undisclosed string type", path, typeName)
+			}
+			typeValue, _ := typeDefinition["type"].(string)
+			undisclosed, _ := typeDefinition["undisclosed"].(bool)
+			if typeValue != "string" || !undisclosed {
+				return fmt.Errorf("%s requires input type %q to be an undisclosed string type", path, typeName)
+			}
+		}
+	}
+
+	return nil
 }
 
 // Returns one marker bit for each tool. The bit is 1 when
@@ -411,6 +580,9 @@ func readAgenticVirtualAgentVersion(ctx context.Context, d *schema.ResourceData,
 		log.Printf("Read Agentic Virtual Agent Version: %s", d.Id())
 		ignoredPaths := omittedContextRetentionPaths(versionResp.Definition)
 		ignoredPaths = append(ignoredPaths, contextRetentionPresenceAttribute)
+		if versionResp.Definition != nil && hasContextualComfortStatement(versionResp.Definition.Tools) {
+			ignoredPaths = append(ignoredPaths, v1ComfortStatementEnabledPath)
+		}
 		return cc.CheckState(d, ignoredPaths...)
 	})
 }
@@ -492,7 +664,14 @@ func buildDefinitionFromResourceData(d *schema.ResourceData) *AgenticVirtualAgen
 
 	// Settings
 	if v, ok := defMap["settings"].([]interface{}); ok && len(v) > 0 {
-		def.Settings = expandSettings(v[0].(map[string]interface{}))
+		if settingsMap, ok := v[0].(map[string]interface{}); ok {
+			def.Settings = expandSettings(settingsMap)
+		}
+	}
+
+	// settings is computed, so a stripped V1 value can linger in state.
+	if def.Settings != nil && hasContextualComfortStatement(def.Tools) {
+		def.Settings.ComfortStatement = nil
 	}
 
 	return def
@@ -556,27 +735,31 @@ func expandTools(toolsList []interface{}, configuredContextRetention []*bool) []
 			tool.InputInstructions = expandStringList(v)
 		}
 
+		if v, ok := toolMap["builtin_input_instructions"].([]interface{}); ok && len(v) > 0 {
+			tool.BuiltinInputInstructions = expandBuiltinInputInstructions(v)
+		}
+
 		// Output instructions
 		if v, ok := toolMap["output_instructions"].([]interface{}); ok && len(v) > 0 {
 			tool.OutputInstructions = expandOutputInstructions(v)
 		}
 
-		// DataAction-specific: inputs
+		// Tool inputs
 		if v, ok := toolMap["inputs"].([]interface{}); ok && len(v) > 0 {
 			tool.Inputs = expandToolInputs(v)
 		}
 
-		// DataAction-specific: output
+		// Tool output type
 		if v, ok := toolMap["output"].(string); ok && v != "" {
 			tool.Output = v
 		}
 
-		// DataAction-specific: errors
+		// Tool error handling
 		if v, ok := toolMap["errors"].([]interface{}); ok && len(v) > 0 {
 			tool.Errors = expandToolErrors(v)
 		}
 
-		// DataAction-specific: input_validation
+		// Tool input validation
 		if v, ok := toolMap["input_validation"].([]interface{}); ok && len(v) > 0 {
 			tool.InputValidation = expandInputValidation(v)
 		}
@@ -670,6 +853,26 @@ func expandOutputInstructions(list []interface{}) []AgenticVirtualAgentToolOutpu
 	return instructions
 }
 
+func expandBuiltinInputInstructions(list []interface{}) []AgenticVirtualAgentBuiltinInputInstruction {
+	instructions := make([]AgenticVirtualAgentBuiltinInputInstruction, 0, len(list))
+	for _, item := range list {
+		m, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		instruction := AgenticVirtualAgentBuiltinInputInstruction{
+			Type:    m["type"].(string),
+			Index:   m["index"].(int),
+			Default: m["default"].(string),
+		}
+		if v, ok := m["override"].(string); ok && v != "" {
+			instruction.Override = &v
+		}
+		instructions = append(instructions, instruction)
+	}
+	return instructions
+}
+
 func expandToolInputs(list []interface{}) []AgenticVirtualAgentToolInput {
 	inputs := make([]AgenticVirtualAgentToolInput, 0, len(list))
 	for _, item := range list {
@@ -684,6 +887,9 @@ func expandToolInputs(list []interface{}) []AgenticVirtualAgentToolInput {
 		}
 		if v, ok := m["fallback_to_user"].(bool); ok {
 			input.FallbackToUser = &v
+		}
+		if v, ok := m["fallback_to_failure"].(bool); ok && v {
+			input.FallbackToFailure = &v
 		}
 		if v, ok := m["mapping"].(string); ok && v != "" {
 			var mapping []interface{}
@@ -764,6 +970,9 @@ func expandTypes(list []interface{}) []AgenticVirtualAgentTypeDefinition {
 		}
 		if v, ok := m["status_codes"].([]interface{}); ok && len(v) > 0 {
 			typeDef.StatusCodes = expandIntList(v)
+		}
+		if v, ok := m["error_codes"].([]interface{}); ok && len(v) > 0 {
+			typeDef.ErrorCodes = expandStringList(v)
 		}
 		if v, ok := m["enum_values"].([]interface{}); ok && len(v) > 0 {
 			typeDef.Enum = expandStringList(v)
@@ -929,6 +1138,9 @@ func flattenTools(tools []AgenticVirtualAgentTool) []interface{} {
 		if len(tool.InputInstructions) > 0 {
 			m["input_instructions"] = tool.InputInstructions
 		}
+		if len(tool.BuiltinInputInstructions) > 0 {
+			m["builtin_input_instructions"] = flattenBuiltinInputInstructions(tool.BuiltinInputInstructions)
+		}
 		if len(tool.OutputInstructions) > 0 {
 			m["output_instructions"] = flattenOutputInstructions(tool.OutputInstructions)
 		}
@@ -979,6 +1191,22 @@ func flattenOutputInstructions(instructions []AgenticVirtualAgentToolOutputInstr
 	return result
 }
 
+func flattenBuiltinInputInstructions(instructions []AgenticVirtualAgentBuiltinInputInstruction) []interface{} {
+	result := make([]interface{}, 0, len(instructions))
+	for _, instr := range instructions {
+		m := map[string]interface{}{
+			"type":    instr.Type,
+			"index":   instr.Index,
+			"default": instr.Default,
+		}
+		if instr.Override != nil {
+			m["override"] = *instr.Override
+		}
+		result = append(result, m)
+	}
+	return result
+}
+
 func flattenToolInputs(inputs []AgenticVirtualAgentToolInput) []interface{} {
 	result := make([]interface{}, 0, len(inputs))
 	for _, input := range inputs {
@@ -992,6 +1220,9 @@ func flattenToolInputs(inputs []AgenticVirtualAgentToolInput) []interface{} {
 		}
 		if input.FallbackToUser != nil {
 			m["fallback_to_user"] = *input.FallbackToUser
+		}
+		if input.FallbackToFailure != nil {
+			m["fallback_to_failure"] = *input.FallbackToFailure
 		}
 		if len(input.Mapping) > 0 {
 			mappingBytes, _ := json.Marshal(input.Mapping)
@@ -1072,6 +1303,9 @@ func flattenTypes(types []AgenticVirtualAgentTypeDefinition) []interface{} {
 		}
 		if len(t.StatusCodes) > 0 {
 			m["status_codes"] = t.StatusCodes
+		}
+		if len(t.ErrorCodes) > 0 {
+			m["error_codes"] = t.ErrorCodes
 		}
 		if len(t.Enum) > 0 {
 			m["enum_values"] = t.Enum
