@@ -123,26 +123,34 @@ func ComposeWorktypeBasedTerraformId(worktypeId string, id string) (composedId s
 	return worktypeId + "/" + id
 }
 
-// flattenSdkCondition converts a *platformclientv2.Workitemonattributechangerule into a map and then into array for consumption by Terraform
-func flattenSdkCondition(rule *platformclientv2.Workitemonattributechangerule) []interface{} {
-	conditionInterface := make(map[string]interface{})
-
-	resourcedata.SetMapValueIfNotNil(conditionInterface, "attribute", rule.Condition.Attribute)
-
-	if *rule.Condition.Attribute == "statusId" {
-		newValue := ComposeWorktypeBasedTerraformId(*rule.Worktype.Id, *rule.Condition.NewValue)
-		resourcedata.SetMapValueIfNotNil(conditionInterface, "new_value", &newValue)
-
-		if rule.Condition.OldValue != nil {
-			oldValue := ComposeWorktypeBasedTerraformId(*rule.Worktype.Id, *rule.Condition.OldValue)
-			resourcedata.SetMapValueIfNotNil(conditionInterface, "old_value", &oldValue)
-		}
-	} else {
-		resourcedata.SetMapValueIfNotNil(conditionInterface, "new_value", rule.Condition.NewValue)
-		resourcedata.SetMapValueIfNotNil(conditionInterface, "old_value", rule.Condition.OldValue)
+// flattenSdkCondition converts a *platformclientv2.Workitemonattributechangecondition into a map and then into array for consumption by Terraform.
+// For a statusId condition, the values are composed in the form <worktypeId>/<statusId>. A nil value is not written.
+func flattenSdkCondition(condition *platformclientv2.Workitemonattributechangecondition, worktypeId string) []interface{} {
+	if condition == nil {
+		return nil
 	}
 
+	newValue, oldValue := condition.NewValue, condition.OldValue
+	if condition.Attribute != nil && *condition.Attribute == "statusId" {
+		newValue = composeWorktypeBasedValue(worktypeId, newValue)
+		oldValue = composeWorktypeBasedValue(worktypeId, oldValue)
+	}
+
+	conditionInterface := make(map[string]interface{})
+	resourcedata.SetMapValueIfNotNil(conditionInterface, "attribute", condition.Attribute)
+	resourcedata.SetMapValueIfNotNil(conditionInterface, "new_value", newValue)
+	resourcedata.SetMapValueIfNotNil(conditionInterface, "old_value", oldValue)
+
 	return []interface{}{conditionInterface}
+}
+
+// composeWorktypeBasedValue composes value in the form <worktypeId>/<value>. It returns nil if value is nil.
+func composeWorktypeBasedValue(worktypeId string, value *string) *string {
+	if value == nil {
+		return nil
+	}
+	composed := ComposeWorktypeBasedTerraformId(worktypeId, *value)
+	return &composed
 }
 
 // ValidateRuleIds will check that two status ids are the same
