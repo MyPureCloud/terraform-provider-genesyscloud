@@ -3,7 +3,7 @@ package recording_media_retention_policy
 import (
 	"testing"
 
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 // Regression test: flattenCallMediaPolicyConditions must carry the duration condition through,
