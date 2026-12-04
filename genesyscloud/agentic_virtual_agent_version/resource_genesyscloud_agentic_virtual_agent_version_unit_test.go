@@ -779,3 +779,41 @@ func TestUnitHasContextualComfortStatement(t *testing.T) {
 		t.Error("expected a ComfortStatement built-in on any tool to report true")
 	}
 }
+
+// An empty block such as `guardrails {}` reaches the build code as a list holding a nil element.
+func TestUnitBuildDefinitionFromResourceDataEmptyBlocks(t *testing.T) {
+	d := schema.TestResourceDataRaw(t, ResourceAgenticVirtualAgentVersion().Schema, map[string]interface{}{
+		"agent_id": "agent-id",
+		"definition": []interface{}{
+			map[string]interface{}{
+				"role":         "role",
+				"instructions": []interface{}{"do things"},
+				"guardrails":   []interface{}{map[string]interface{}{}},
+				"settings": []interface{}{
+					map[string]interface{}{
+						"comfort_statement":         []interface{}{map[string]interface{}{}},
+						"dynamic_turn_instructions": []interface{}{map[string]interface{}{}},
+					},
+				},
+			},
+		},
+	})
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("buildDefinitionFromResourceData panicked on empty blocks: %v", r)
+		}
+	}()
+	if definition := buildDefinitionFromResourceData(d); definition == nil {
+		t.Fatal("expected a definition")
+	}
+}
+
+func TestUnitExpandSettingsNilBlockElements(t *testing.T) {
+	settings := expandSettings(map[string]interface{}{
+		"comfort_statement":         []interface{}{nil},
+		"dynamic_turn_instructions": []interface{}{nil},
+	})
+	if settings.ComfortStatement != nil || settings.DynamicTurnInstructions != nil {
+		t.Fatalf("expected nil nested settings for empty blocks, got %+v", settings)
+	}
+}
