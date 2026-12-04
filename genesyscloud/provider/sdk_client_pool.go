@@ -18,7 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 const (
@@ -503,6 +503,7 @@ func cleanupConfiguration(config *platformclientv2.Configuration) error {
 
 	// Clear any access tokens or sensitive data
 	config.AccessToken = ""
+	config.ClientID = ""
 	config.BasePath = ""
 
 	// Clear any default headers that might contain sensitive info

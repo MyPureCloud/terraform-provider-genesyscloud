@@ -20,7 +20,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 var CacheFile = "/shared-cache.json"
@@ -55,7 +55,7 @@ func createOAuthClient(ctx context.Context, d *schema.ResourceData, meta interfa
 	sdkConfig := meta.(*provider.ProviderMeta).ClientConfig
 	oauthClientProxy := GetOAuthClientProxy(sdkConfig)
 
-	roles, diagErr := buildOAuthRoles(d)
+	roles, diagErr := buildOAuthRoles(d, sdkConfig)
 	if diagErr != nil {
 		return diagErr
 	}
@@ -276,7 +276,7 @@ func cascadeUpdateOAuthClient(ctx context.Context, d *schema.ResourceData, meta 
 	sdkConfig := meta.(*provider.ProviderMeta).ClientConfig
 	oauthClientProxy := GetOAuthClientProxy(sdkConfig)
 
-	roles, diagErr := buildOAuthRoles(d)
+	roles, diagErr := buildOAuthRoles(d, sdkConfig)
 	if diagErr != nil {
 		return diagErr
 	}

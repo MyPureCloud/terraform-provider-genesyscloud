@@ -22,7 +22,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 func getAllRoutingSkillGroups(ctx context.Context, clientConfig *platformclientv2.Configuration) (resourceExporter.ResourceIDMetaMap, diag.Diagnostics) {
@@ -200,7 +200,7 @@ func createRoutingSkillGroupsMemberDivisions(ctx context.Context, d *schema.Reso
 		return diagErr
 	}
 
-	toRemove, diagErr = removeSkillGroupDivisionID(d, toRemove)
+	toRemove, diagErr = removeSkillGroupDivisionID(d, toRemove, sdkConfig)
 	if diagErr != nil {
 		return diagErr
 	}

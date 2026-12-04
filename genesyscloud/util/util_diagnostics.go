@@ -6,13 +6,16 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 // Stable diagnostic codes for machine classification (e.g. by MRMO replicator).
 const (
 	DiagnosticCodeFlowPublishFailed  = "flow_publish_failed"
 	DiagnosticCodeFlowPublishTimeout = "flow_publish_timeout"
+
+	DiagnosticCodeFlowValidateFailed  = "flow_validate_failed"
+	DiagnosticCodeFlowValidateTimeout = "flow_validate_timeout"
 )
 
 type detailedDiagnosticInfo struct {
