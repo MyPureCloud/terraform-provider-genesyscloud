@@ -160,7 +160,7 @@ func updateRoutingQueueOutboundEmailAddressFn(ctx context.Context, p *routingQue
 func removeRoutingQueueOutboundEmailAddressFn(ctx context.Context, p *routingQueueOutboundEmailAddressProxy, queueId string) (*platformclientv2.APIResponse, error) {
 	ctx = provider.EnsureResourceContext(ctx, ResourceType)
 
-	queue, resp, err := p.routingApi.GetRoutingQueue(queueId, nil)
+	queue, resp, err := p.routingApi.GetRoutingQueue(queueId, nil, false)
 	if err != nil {
 		return resp, fmt.Errorf("error when reading queue %s: %s", queueId, err)
 	}
