@@ -19,6 +19,10 @@ type getRoutingSkillByIdFunc func(ctx context.Context, p *routingSkillProxy, id 
 type getRoutingSkillIdByNameFunc func(ctx context.Context, p *routingSkillProxy, name string) (string, *platformclientv2.APIResponse, bool, error)
 type deleteRoutingSkillFunc func(ctx context.Context, p *routingSkillProxy, id string) (*platformclientv2.APIResponse, error)
 
+// internalProxy lets tests substitute a mocked proxy. It is nil in production, so
+// getRoutingSkillProxy keeps returning a fresh proxy per call as it always has.
+var internalProxy *routingSkillProxy
+
 var routingSkillCache = rc.NewResourceCache[platformclientv2.Routingskill]()
 
 // routingSkillProxy contains all of the methods that call genesys cloud APIs.
@@ -51,6 +55,9 @@ func newRoutingSkillProxy(clientConfig *platformclientv2.Configuration) *routing
 }
 
 func getRoutingSkillProxy(clientConfig *platformclientv2.Configuration) *routingSkillProxy {
+	if internalProxy != nil {
+		return internalProxy
+	}
 	return newRoutingSkillProxy(clientConfig)
 }
 
