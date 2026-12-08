@@ -18,7 +18,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 func GetAllRoutingSkills(ctx context.Context, clientConfig *platformclientv2.Configuration) (resourceExporter.ResourceIDMetaMap, diag.Diagnostics) {
@@ -69,8 +69,14 @@ func updateRoutingSkill(ctx context.Context, d *schema.ResourceData, meta interf
 
 	var routingSkill platformclientv2.Updateskilldivisionrequest
 	skillId := d.Id()
+
+	// Only send divisionId when it is set. The API rejects an empty divisionId with
+	// 400 "Invalid division id provided", so an empty value is omitted from the request
+	// body, matching the behaviour of createRoutingSkill.
 	divisionId := d.Get("division_id").(string)
-	routingSkill.DivisionId = &divisionId
+	if divisionId != "" {
+		routingSkill.DivisionId = &divisionId
+	}
 
 	log.Printf("Updating skill %s", skillId)
 	skill, resp, err := proxy.updateRoutingSkill(ctx, skillId, &routingSkill)

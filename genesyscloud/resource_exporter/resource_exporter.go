@@ -9,7 +9,7 @@ import (
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 
 	lists "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util/lists"
 
@@ -99,6 +99,10 @@ type RefAttrCustomResolver struct {
 	// the genesyscloud_tf_export export_omit_unresolved_refs attribute is true and the value could
 	// not be resolved to a Terraform reference.
 	OmitUnresolvedRef bool
+
+	// AlwaysResolveToDataSource bypasses the replace_with_datasource check for special-case resolvers
+	// that must always emit a data source reference (e.g. Default Outbound Script).
+	AlwaysResolveToDataSource bool
 }
 
 type CustomFileWriterSettings struct {

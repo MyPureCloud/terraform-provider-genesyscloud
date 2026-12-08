@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 	gcloud "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud"
 	open "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/conversations_messaging_integrations_open"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/provider"
@@ -164,10 +164,9 @@ func TestAccResourceConversationsMessagingIntegrationsOpenIdentityResolution(t *
 				ExpectNonEmptyPlan: false,
 			},
 			{
-				ResourceName:            "genesyscloud_conversations_messaging_integrations_open_identity_resolution." + identityResolutionResourceLabel,
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"division_id"},
+				ResourceName:      "genesyscloud_conversations_messaging_integrations_open_identity_resolution." + identityResolutionResourceLabel,
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 			{
 				Config: openIntegrationDependenciesConfig,

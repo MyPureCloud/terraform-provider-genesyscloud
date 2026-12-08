@@ -3,15 +3,18 @@ package tfexporter
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 
+	agenticVirtualAgentVersion "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/agentic_virtual_agent_version"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/provider"
 	resourceExporter "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/resource_exporter"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util"
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
@@ -646,7 +649,10 @@ func TestUnitResolveValueToDataSource(t *testing.T) {
 		return scriptResourceType, defaultOutboundScriptResourceLabel, dataSourceConfig, true
 	}
 	attrCustomResolver := make(map[string]*resourceExporter.RefAttrCustomResolver)
-	attrCustomResolver["script_id"] = &resourceExporter.RefAttrCustomResolver{ResolveToDataSourceFunc: resolverFunc}
+	attrCustomResolver["script_id"] = &resourceExporter.RefAttrCustomResolver{
+		ResolveToDataSourceFunc:   resolverFunc,
+		AlwaysResolveToDataSource: true,
+	}
 	exporter := &resourceExporter.ResourceExporter{
 		CustomAttributeResolver: attrCustomResolver,
 	}
@@ -688,6 +694,33 @@ func TestUnitResolveValueToDataSource(t *testing.T) {
 
 	if _, ok := g.dataSourceTypesMaps[scriptResourceType]; ok {
 		t.Errorf("expected key '%s' to not exist in dataSourceTypesMaps", scriptResourceType)
+	}
+
+	// set up - resolver says yes, but AlwaysResolveToDataSource is unset and the type is not in replace_with_datasource
+	resolverFunc = func(configMap map[string]any, value any, sdkConfig *platformclientv2.Configuration) (string, string, map[string]any, bool) {
+		return scriptResourceType, defaultOutboundScriptResourceLabel, map[string]any{"name": defaultOutboundScriptName}, true
+	}
+	g.dataSourceTypesMaps = make(map[string]ResourceJSONMaps)
+	attrCustomResolver["script_id"] = &resourceExporter.RefAttrCustomResolver{ResolveToDataSourceFunc: resolverFunc}
+	exporter = &resourceExporter.ResourceExporter{
+		CustomAttributeResolver: attrCustomResolver,
+	}
+
+	// invoke - not expecting script data source to be added since the type is not in replace_with_datasource
+	g.resolveValueToDataSource(exporter, configMap, "script_id", originalValueOfScriptId)
+
+	if _, ok := g.dataSourceTypesMaps[scriptResourceType]; ok {
+		t.Errorf("expected key '%s' to not exist in dataSourceTypesMaps when type is not in replace_with_datasource", scriptResourceType)
+	}
+
+	// set up - same resolver, but the type is now listed in replace_with_datasource
+	g.addReplaceWithDatasource(scriptResourceType)
+
+	// invoke - expecting script data source to be added
+	g.resolveValueToDataSource(exporter, configMap, "script_id", originalValueOfScriptId)
+
+	if _, ok := g.dataSourceTypesMaps[scriptResourceType][defaultOutboundScriptResourceLabel]; !ok {
+		t.Errorf("expected dataSourceTypesMaps['%s'] to hold nested key '%s' when type is in replace_with_datasource", scriptResourceType, defaultOutboundScriptResourceLabel)
 	}
 }
 
@@ -1859,6 +1892,227 @@ func TestUnitSanitizeConfigMapOmitUnresolvedRefs(t *testing.T) {
 		require.True(t, ok)
 		assert.Equal(t, resolvedRef, configMap["contact_list_id"])
 	})
+}
+
+func TestUnitSanitizeConfigMapConvertsSchemaSetToSlice(t *testing.T) {
+	resourceType := "test_resource"
+	resourceLabel := "test_label"
+	memberID := "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+
+	memberResource := &schema.Resource{
+		Schema: map[string]*schema.Schema{
+			"member_id":   {Type: schema.TypeString, Required: true},
+			"member_type": {Type: schema.TypeString, Required: true},
+		},
+	}
+	membersSet := schema.NewSet(schema.HashResource(memberResource), []interface{}{
+		map[string]interface{}{
+			"member_id":   memberID,
+			"member_type": "example_type",
+		},
+	})
+
+	configMap := map[string]interface{}{
+		"name": "test",
+		"nested_block": []interface{}{
+			map[string]interface{}{
+				"entries": []interface{}{
+					map[string]interface{}{
+						"members": membersSet,
+					},
+				},
+			},
+		},
+	}
+
+	exporters := map[string]*resourceExporter.ResourceExporter{
+		resourceType: {},
+	}
+	resource := resourceExporter.ResourceInfo{
+		Type:       resourceType,
+		BlockLabel: resourceLabel,
+		BlockType:  "resource",
+		State:      &terraform.InstanceState{ID: "resource-id"},
+	}
+
+	g := setupGenesysCloudResourceExporter(t)
+	_, ok := g.sanitizeConfigMap(resource, configMap, "", exporters, false, "hcl", true)
+	require.True(t, ok)
+
+	nestedBlock, ok := configMap["nested_block"].([]interface{})
+	require.True(t, ok, "nested_block should remain a slice")
+	require.Len(t, nestedBlock, 1)
+
+	entries, ok := nestedBlock[0].(map[string]interface{})["entries"].([]interface{})
+	require.True(t, ok, "entries should be a slice after sanitization")
+	require.Len(t, entries, 1)
+
+	members, ok := entries[0].(map[string]interface{})["members"].([]interface{})
+	require.True(t, ok, "members *schema.Set should be converted to []interface{}")
+	require.Len(t, members, 1)
+
+	memberMap, ok := members[0].(map[string]interface{})
+	require.True(t, ok)
+	assert.Equal(t, memberID, memberMap["member_id"])
+	assert.Equal(t, "example_type", memberMap["member_type"])
+
+	hclBlock := instanceStateToHCLBlock(resourceType, resourceLabel, util.JsonMap(configMap), false)
+	hclStr := string(hclBlock)
+	assert.Contains(t, hclStr, "members {")
+	assert.Contains(t, hclStr, memberID)
+	assert.Contains(t, hclStr, "example_type")
+
+	t.Run("routing queue conditional_group_activation groups", func(t *testing.T) {
+		queueType := "genesyscloud_routing_queue"
+		queueLabel := "test_queue"
+		groupID := "bbbbbbbb-cccc-dddd-eeee-ffffffffffff"
+
+		memberGroupResource := &schema.Resource{
+			Schema: map[string]*schema.Schema{
+				"member_group_id":   {Type: schema.TypeString, Required: true},
+				"member_group_type": {Type: schema.TypeString, Required: true},
+			},
+		}
+		groupsSet := schema.NewSet(schema.HashResource(memberGroupResource), []interface{}{
+			map[string]interface{}{
+				"member_group_id":   groupID,
+				"member_group_type": "SKILLGROUP",
+			},
+		})
+
+		queueConfig := map[string]interface{}{
+			"name": "test",
+			"conditional_group_activation": []interface{}{
+				map[string]interface{}{
+					"rules": []interface{}{
+						map[string]interface{}{
+							"condition_expression": "C1",
+							"conditions": []interface{}{
+								map[string]interface{}{
+									"operator": "GreaterThanOrEqualTo",
+									"value":    4.0,
+									"simple_metric": []interface{}{
+										map[string]interface{}{
+											"metric": "IdleAgentCount",
+										},
+									},
+								},
+							},
+							"groups": groupsSet,
+						},
+					},
+				},
+			},
+		}
+
+		queueExporters := map[string]*resourceExporter.ResourceExporter{
+			queueType: {},
+		}
+		queueResource := resourceExporter.ResourceInfo{
+			Type:       queueType,
+			BlockLabel: queueLabel,
+			BlockType:  "resource",
+			State:      &terraform.InstanceState{ID: "aaaaaaaa-1111-2222-3333-444444444444"},
+		}
+
+		_, ok := g.sanitizeConfigMap(queueResource, queueConfig, "", queueExporters, false, "hcl", true)
+		require.True(t, ok)
+
+		rules, ok := queueConfig["conditional_group_activation"].([]interface{})[0].(map[string]interface{})["rules"].([]interface{})
+		require.True(t, ok)
+		groups, ok := rules[0].(map[string]interface{})["groups"].([]interface{})
+		require.True(t, ok, "groups *schema.Set should be converted to []interface{}")
+		require.Len(t, groups, 1)
+
+		queueHCL := string(instanceStateToHCLBlock(queueType, queueLabel, util.JsonMap(queueConfig), false))
+		assert.Contains(t, queueHCL, "groups {")
+		assert.Contains(t, queueHCL, groupID)
+		assert.Contains(t, queueHCL, "SKILLGROUP")
+
+		if dir := os.Getenv("TERRAFORM_VALIDATE_DIR"); dir != "" {
+			content := append([]byte("terraform {\n  required_providers {\n    genesyscloud = {\n      source = \"mypurecloud/genesyscloud\"\n    }\n  }\n}\n\nprovider \"genesyscloud\" {}\n\n"), []byte(queueHCL)...)
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "main.tf"), content, 0o644))
+		}
+	})
+}
+
+func TestUnitSanitizeConfigMapAgenticVirtualAgentVersionToolTarget(t *testing.T) {
+	resourceType := agenticVirtualAgentVersion.ResourceType
+	kbID := "a7fdcc0e-adb9-4250-8656-8194f4ed7e6b"
+	actionID := "custom_-_aaaa-1111-bbbb-2222"
+
+	exporter := agenticVirtualAgentVersion.AgenticVirtualAgentVersionExporter()
+	exporters := map[string]*resourceExporter.ResourceExporter{
+		resourceType: exporter,
+		"genesyscloud_knowledge_knowledgebase": {
+			SanitizedResourceMap: resourceExporter.ResourceIDMetaMap{
+				kbID: {BlockLabel: "example_kb"},
+			},
+		},
+		"genesyscloud_integration_action": {
+			SanitizedResourceMap: resourceExporter.ResourceIDMetaMap{
+				actionID: {BlockLabel: "lookup_customer"},
+			},
+		},
+	}
+
+	resource := resourceExporter.ResourceInfo{
+		Type:       resourceType,
+		BlockLabel: "test_agent_version",
+		BlockType:  "resource",
+		State:      &terraform.InstanceState{ID: "agent-id/version-id"},
+	}
+
+	g := setupGenesysCloudResourceExporter(t)
+	g.addDependsOn = true
+
+	configMap := map[string]interface{}{
+		"agent_id": "agent-id-guid",
+		"definition": []interface{}{
+			map[string]interface{}{
+				"role":         "Test agent",
+				"instructions": []interface{}{"Be helpful"},
+				"tools": []interface{}{
+					map[string]interface{}{
+						"type":        "KnowledgeBase",
+						"name":        "FAQ Search",
+						"description": "Search FAQ",
+						"target": []interface{}{
+							map[string]interface{}{
+								"id":       kbID,
+								"name":     "Example KB",
+								"self_uri": "/api/v2/knowledge/knowledgebases/" + kbID,
+							},
+						},
+					},
+					map[string]interface{}{
+						"type":        "DataAction",
+						"name":        "LookupCustomer",
+						"description": "Look up customer",
+						"target": []interface{}{
+							map[string]interface{}{
+								"id":       actionID,
+								"name":     "Lookup Customer",
+								"self_uri": "/api/v2/integrations/actions/" + actionID,
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	_, ok := g.sanitizeConfigMap(resource, configMap, "", exporters, false, "hcl", true)
+	require.True(t, ok)
+
+	definition := configMap["definition"].([]interface{})[0].(map[string]interface{})
+	tools := definition["tools"].([]interface{})
+
+	kbTarget := tools[0].(map[string]interface{})["target"].([]interface{})[0].(map[string]interface{})
+	assert.Equal(t, "${genesyscloud_knowledge_knowledgebase.example_kb.id}", kbTarget["id"])
+
+	actionTarget := tools[1].(map[string]interface{})["target"].([]interface{})[0].(map[string]interface{})
+	assert.Equal(t, "${genesyscloud_integration_action.lookup_customer.id}", actionTarget["id"])
 }
 
 func TestUnitSanitizeConfigMapNestedUnresolvableAttrs(t *testing.T) {

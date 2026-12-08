@@ -4,7 +4,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -415,4 +416,94 @@ func TestTrackingSettingsEdgeCases(t *testing.T) {
 		assert.Equal(t, "2001:db8:85a3::8a2e:370:7334", *filters[0].IpAddress)
 		assert.Equal(t, "::1", *filters[1].IpAddress)
 	})
+}
+
+func TestUnitBuildVideoRecordingSettings(t *testing.T) {
+	t.Run("nil and empty input", func(t *testing.T) {
+		assert.Nil(t, buildVideoRecordingSettings(nil))
+		assert.Nil(t, buildVideoRecordingSettings([]interface{}{}))
+		assert.Nil(t, buildVideoRecordingSettings([]interface{}{nil}))
+	})
+
+	t.Run("allowed and consent mode", func(t *testing.T) {
+		result := buildVideoRecordingSettings([]interface{}{
+			map[string]interface{}{"allowed": true, "consent_mode": "Required"},
+		})
+		assert.NotNil(t, result)
+		assert.Equal(t, true, *result.Allowed)
+		assert.Equal(t, "Required", *result.ConsentMode)
+	})
+
+	t.Run("empty consent mode is omitted", func(t *testing.T) {
+		result := buildVideoRecordingSettings([]interface{}{
+			map[string]interface{}{"allowed": false, "consent_mode": ""},
+		})
+		assert.NotNil(t, result)
+		assert.Equal(t, false, *result.Allowed)
+		assert.Nil(t, result.ConsentMode)
+	})
+}
+
+func TestUnitBuildVideoSettingsIncludesRecording(t *testing.T) {
+	recordingSchema := map[string]*schema.Schema{
+		"allowed":      {Type: schema.TypeBool, Optional: true},
+		"consent_mode": {Type: schema.TypeString, Optional: true},
+	}
+	resourceSchema := map[string]*schema.Schema{
+		"video": {
+			Type:     schema.TypeList,
+			Optional: true,
+			Elem: &schema.Resource{Schema: map[string]*schema.Schema{
+				"enabled":   {Type: schema.TypeBool, Optional: true},
+				"recording": {Type: schema.TypeList, Optional: true, Elem: &schema.Resource{Schema: recordingSchema}},
+			}},
+		},
+	}
+	d := schema.TestResourceDataRaw(t, resourceSchema, map[string]interface{}{
+		"video": []interface{}{
+			map[string]interface{}{
+				"enabled": true,
+				"recording": []interface{}{
+					map[string]interface{}{"allowed": true, "consent_mode": "Optional"},
+				},
+			},
+		},
+	})
+
+	result := buildVideoSettings(d)
+	assert.NotNil(t, result)
+	assert.NotNil(t, result.Recording)
+	assert.Equal(t, true, *result.Recording.Allowed)
+	assert.Equal(t, "Optional", *result.Recording.ConsentMode)
+}
+
+func TestUnitFlattenVideoRecordingSettings(t *testing.T) {
+	assert.Nil(t, flattenVideoRecordingSettings(nil))
+
+	allowed := true
+	mode := "None"
+	result := flattenVideoRecordingSettings(&platformclientv2.Videorecordingsettings{
+		Allowed:     &allowed,
+		ConsentMode: &mode,
+	})
+	assert.Len(t, result, 1)
+	m := result[0].(map[string]interface{})
+	assert.Equal(t, true, m["allowed"])
+	assert.Equal(t, "None", m["consent_mode"])
+}
+
+func TestUnitFlattenVideoSettingsIncludesRecording(t *testing.T) {
+	allowed := true
+	mode := "Required"
+	result := FlattenVideoSettings(&platformclientv2.Videosettings{
+		Recording: &platformclientv2.Videorecordingsettings{Allowed: &allowed, ConsentMode: &mode},
+	})
+	m := result[0].(map[string]interface{})
+	rec := m["recording"].([]interface{})[0].(map[string]interface{})
+	assert.Equal(t, "Required", rec["consent_mode"])
+
+	// No recording from the API means no recording key in state.
+	result = FlattenVideoSettings(&platformclientv2.Videosettings{})
+	_, present := result[0].(map[string]interface{})["recording"]
+	assert.False(t, present)
 }

@@ -9,7 +9,7 @@ import (
 	rc "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/resource_cache"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util/page_size"
 
-	"github.com/mypurecloud/platform-client-sdk-go/v200/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 )
 
 type getAllRoutingSkillsFunc func(ctx context.Context, p *routingSkillProxy, name string) (*[]platformclientv2.Routingskill, *platformclientv2.APIResponse, error)
@@ -18,6 +18,10 @@ type updateRoutingSkillFunc func(ctx context.Context, p *routingSkillProxy, skil
 type getRoutingSkillByIdFunc func(ctx context.Context, p *routingSkillProxy, id string) (*platformclientv2.Routingskill, *platformclientv2.APIResponse, error)
 type getRoutingSkillIdByNameFunc func(ctx context.Context, p *routingSkillProxy, name string) (string, *platformclientv2.APIResponse, bool, error)
 type deleteRoutingSkillFunc func(ctx context.Context, p *routingSkillProxy, id string) (*platformclientv2.APIResponse, error)
+
+// internalProxy lets tests substitute a mocked proxy. It is nil in production, so
+// getRoutingSkillProxy keeps returning a fresh proxy per call as it always has.
+var internalProxy *routingSkillProxy
 
 var routingSkillCache = rc.NewResourceCache[platformclientv2.Routingskill]()
 
@@ -51,6 +55,9 @@ func newRoutingSkillProxy(clientConfig *platformclientv2.Configuration) *routing
 }
 
 func getRoutingSkillProxy(clientConfig *platformclientv2.Configuration) *routingSkillProxy {
+	if internalProxy != nil {
+		return internalProxy
+	}
 	return newRoutingSkillProxy(clientConfig)
 }
 

@@ -67,6 +67,15 @@ resource "genesyscloud_agentic_virtual_agent_version" "example_version" {
 
       input_instructions = ["Call this to authenticate the user before answering account questions"]
 
+      # index is the position in input_instructions + builtin_input_instructions. Keep it in range
+      # when editing input_instructions, or the API returns a 400.
+      builtin_input_instructions {
+        type     = "ComfortStatement"
+        index    = 1
+        default  = "Before the tool call, provide one filler line in under eight words naming only the action being performed."
+        override = "Before the tool call, let the user know you are verifying their identity."
+      }
+
       output = "AuthResult"
     }
 
@@ -147,10 +156,6 @@ resource "genesyscloud_agentic_virtual_agent_version" "example_version" {
     }
 
     settings {
-      comfort_statement {
-        enabled = true
-      }
-
       dynamic_turn_instructions {
         repetition_check {
           type        = "Agent"
@@ -166,6 +171,100 @@ resource "genesyscloud_agentic_virtual_agent_version" "example_version" {
           instruction = "The user keeps asking the same thing. Acknowledge the repetition and try a different approach or offer to escalate."
         }
       }
+    }
+  }
+}
+
+# MCP integrations are managed outside this provider. This resource is disabled so the repository's
+# example acceptance test does not call Genesys Cloud with a placeholder integration ID. Copy the
+# definition into an active version and replace the target ID with an existing MCP integration ID.
+resource "genesyscloud_agentic_virtual_agent_version" "mcp_tool_example" {
+  count = 0
+
+  agent_id = genesyscloud_agentic_virtual_agent.example_agent.id
+
+  definition {
+    role         = "You are an order support agent for ACME Corp."
+    instructions = ["Use the MCP tool to answer order-status questions"]
+
+    tools {
+      type        = "MCP"
+      name        = "Get Order Status"
+      description = "Look up the current status of an existing order"
+
+      # For MCP tools, target.id is the MCP integration ID and target.name is the exact tool name
+      # advertised by the remote MCP server.
+      target {
+        id   = "00000000-0000-0000-0000-000000000000"
+        name = "get_order_status"
+      }
+
+      input_instructions = ["Use when the customer asks about an existing order"]
+
+      inputs {
+        target_name      = "order_id"
+        type             = "OrderId"
+        source           = "User"
+        required         = true
+        fallback_to_user = true
+      }
+
+      # A required External value can terminate the session instead of prompting the customer.
+      # Its type must be undisclosed, and fallback_to_failure is mutually exclusive with
+      # fallback_to_user on the same input.
+      inputs {
+        target_name         = "tenant_token"
+        type                = "TenantToken"
+        source              = "External"
+        required            = true
+        fallback_to_failure = true
+      }
+
+      output                    = "OrderStatus"
+      context_retention_enabled = true
+
+      input_validation {
+        type             = "Python"
+        if_condition     = "order_id is not None"
+        else_instruction = "Ask the customer for an order ID."
+      }
+
+      errors {
+        type        = "OrderLookupFailed"
+        instruction = "Apologize and offer to try the lookup again later."
+      }
+    }
+
+    types {
+      name        = "OrderId"
+      type        = "string"
+      description = "Customer order ID"
+      direction   = "Input"
+    }
+
+    types {
+      name        = "TenantToken"
+      type        = "string"
+      description = "Tenant authentication token supplied by start context"
+      direction   = "Input"
+      undisclosed = true
+    }
+
+    types {
+      name        = "OrderStatus"
+      type        = "string"
+      description = "Status returned by the MCP order lookup tool"
+      direction   = "Output"
+      enum_values = ["Processing", "Shipped", "Delivered"]
+    }
+
+    types {
+      name                = "OrderLookupFailed"
+      type                = "McpError"
+      description         = "The remote MCP order lookup failed"
+      direction           = "Output"
+      error_codes         = ["ToolError", "RemoteMcpError", "McpTimeout", "RateLimited"]
+      default_instruction = "Tell the customer that order lookup is temporarily unavailable."
     }
   }
 }
@@ -242,7 +341,7 @@ Optional:
 
 Optional:
 
-- `comfort_statement` (Block List, Max: 1) Comfort statement settings for tool calls. (see [below for nested schema](#nestedblock--definition--settings--comfort_statement))
+- `comfort_statement` (Block List, Max: 1) Comfort statement settings for tool calls. Cannot be set when any tool has a `ComfortStatement` entry in `builtin_input_instructions`, because a per-tool comfort statement replaces this setting for the whole virtual agent. (see [below for nested schema](#nestedblock--definition--settings--comfort_statement))
 - `dynamic_turn_instructions` (Block List, Max: 1) Instructions dynamically added to the virtual agent based on conversation state (e.g. repetition checks). (see [below for nested schema](#nestedblock--definition--settings--dynamic_turn_instructions))
 
 <a id="nestedblock--definition--settings--comfort_statement"></a>
@@ -280,17 +379,18 @@ Required:
 
 - `description` (String) Description of how this tool works.
 - `name` (String) Name of the tool.
-- `target` (Block List, Min: 1, Max: 1) Resource selected for this tool. (see [below for nested schema](#nestedblock--definition--tools--target))
+- `target` (Block List, Min: 1, Max: 1) Resource selected for this tool. For MCP tools, id is the MCP integration ID and name is the remote MCP tool name. (see [below for nested schema](#nestedblock--definition--tools--target))
 - `type` (String) Tool type discriminator.
 
 Optional:
 
-- `context_retention_enabled` (Boolean) Whether this DataAction tool's call and result are retained in the virtual agent's conversation context when older turns are pruned to fit the model's context window. Only applicable when type is DataAction.
-- `errors` (Block List) Error types this tool can raise. Only applicable when type is DataAction. (see [below for nested schema](#nestedblock--definition--tools--errors))
+- `builtin_input_instructions` (Block List) Built-in input instructions for this tool. Built-ins are stored separately from `input_instructions` and merged into them at publish time, at the position given by each built-in's `index`. `input_instructions` and `builtin_input_instructions` together may contain at most 10 entries per tool. Adding a `ComfortStatement` built-in to any tool disables the version-level `settings.comfort_statement` for the whole virtual agent, so `settings.comfort_statement` cannot be configured at the same time. (see [below for nested schema](#nestedblock--definition--tools--builtin_input_instructions))
+- `context_retention_enabled` (Boolean) Whether this DataAction or MCP tool's call and result are retained in the virtual agent's conversation context when older turns are pruned to fit the model's context window.
+- `errors` (Block List) Error types this tool can raise. MCP tools reference McpError types, while DataAction tools reference DataActionHttpError types. (see [below for nested schema](#nestedblock--definition--tools--errors))
 - `input_instructions` (List of String) Additional instructions specific to using this tool.
-- `input_validation` (Block List) Conditions that must be checked before invoking this tool. Applies to DataAction tools and to Knowledge tools (KnowledgeSetting / KnowledgeBase). (see [below for nested schema](#nestedblock--definition--tools--input_validation))
-- `inputs` (Block List) Inputs for this tool. Applies to DataAction tools and to Knowledge tools (KnowledgeSetting / KnowledgeBase). For Knowledge tools, inputs must be sourced from a prior tool output and marked dependency_only = true; they establish a dependency and are not sent to the knowledge service. (see [below for nested schema](#nestedblock--definition--tools--inputs))
-- `output` (String) Name of the output type this tool returns. Only applicable when type is DataAction.
+- `input_validation` (Block List) Conditions that must be checked before invoking this tool. Applies to DataAction, MCP, and Knowledge tools. (see [below for nested schema](#nestedblock--definition--tools--input_validation))
+- `inputs` (Block List) Inputs for this tool. Applies to DataAction, MCP, and Knowledge tools. For Knowledge tools, inputs must be sourced from a prior tool output and marked dependency_only = true; they establish a dependency and are not sent to the knowledge service. (see [below for nested schema](#nestedblock--definition--tools--inputs))
+- `output` (String) Name of the output type this tool returns. Applies to DataAction and MCP tools. For an MCP tool with no declared output schema, this must reference a string alias type.
 - `output_instructions` (Block List) Instructions that apply after successful tool execution. (see [below for nested schema](#nestedblock--definition--tools--output_instructions))
 
 <a id="nestedblock--definition--tools--target"></a>
@@ -302,11 +402,25 @@ Required:
 
 Optional:
 
-- `name` (String) Name of the target resource.
+- `name` (String) Name of the target resource. For MCP tools, this is the remote MCP tool name.
 
 Read-Only:
 
 - `self_uri` (String) Self URI of the target resource.
+
+
+<a id="nestedblock--definition--tools--builtin_input_instructions"></a>
+### Nested Schema for `definition.tools.builtin_input_instructions`
+
+Required:
+
+- `default` (String) Default instruction text, used when `override` is not set. Maximum 4000 characters.
+- `index` (Number) Zero-based position of this built-in in the tool's merged input instruction list (`input_instructions` + `builtin_input_instructions`). Must be unique across the tool's built-ins and satisfy `0 <= index < length(input_instructions) + length(builtin_input_instructions)`. The provider does not adjust `index` for you: if you remove entries from `input_instructions` without updating `index`, the API rejects the update with a 400 Bad Request.
+- `type` (String) Built-in instruction type. `ComfortStatement` makes the virtual agent say a short line describing the action before it calls the tool. Each type may appear at most once per tool.
+
+Optional:
+
+- `override` (String) Author-written instruction text that replaces `default` when set. Maximum 4000 characters.
 
 
 <a id="nestedblock--definition--tools--errors"></a>
@@ -337,12 +451,13 @@ Required:
 Required:
 
 - `source` (String) Source of the input value.
-- `target_name` (String) Name of the input field in the data action input schema.
+- `target_name` (String) Name of the input field in the tool's input schema.
 - `type` (String) Input type name.
 
 Optional:
 
 - `dependency_only` (Boolean) Whether this input is used only to establish a dependency/precondition and is not sent to the underlying tool at runtime. Must be true for inputs on Knowledge tools (KnowledgeSetting / KnowledgeBase).
+- `fallback_to_failure` (Boolean) Whether an unavailable required External input should terminate the session with a 422 error instead of asking the user. Only valid for required External inputs that reference an undisclosed type, and mutually exclusive with fallback_to_user.
 - `fallback_to_user` (Boolean) Whether the virtual agent should ask the user for this input when not available from the configured source.
 - `mapping` (String) Path used to extract this input from a previous tool output. JSON-encoded array. Only valid when source is ToolOutput.
 - `required` (Boolean) Whether this input must be supplied.
@@ -371,10 +486,11 @@ Required:
 
 Optional:
 
-- `default_instruction` (String) Default instruction for handling this error type. Applies when type is DataActionHttpError.
+- `default_instruction` (String) Default instruction for handling this error type. Applies when type is DataActionHttpError or McpError.
 - `description` (String) Additional context about what this type is used for.
 - `direction` (String) Intended direction of use for this type.
 - `enum_values` (List of String) Allowed enum values.
+- `error_codes` (List of String) MCP error codes this error type can handle. Applies when type is McpError.
 - `items` (String) Type of items in this array type. Applies when type is array.
 - `properties` (Block List) Properties of this object type. Applies when type is object. (see [below for nested schema](#nestedblock--definition--types--properties))
 - `status_codes` (List of Number) HTTP status codes this error type can handle. Applies when type is DataActionHttpError.
