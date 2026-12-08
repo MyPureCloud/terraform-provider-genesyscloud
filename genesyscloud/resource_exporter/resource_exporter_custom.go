@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/http"
 	"regexp"
 	"strings"
 	"sync"
@@ -149,43 +150,75 @@ func isDefaultScriptId(id string) bool {
 		id == constants.DefaultInboundScriptID
 }
 
-// scriptExportabilityCache memoizes, per export run, whether a given script GUID is a genuine
-// published script (and therefore should be preserved in default_script_ids). Keyed by script id.
-// This keeps the resolver from issuing a GET per queue for the same script when many queues share
-// a default script.
-var scriptExportabilityCache sync.Map // map[string]bool
+// ScriptPublishedCache remembers, for one export run, whether a script GUID is a published script,
+// so the default_script_ids resolver does not GET the same script once per queue when many queues
+// share it. Only definitive answers are stored (200 = published, 404 = not published); a transient
+// error is never stored, so the next lookup retries it.
+//
+// The owning exporter must call Reset when an export run starts listing its resources (see
+// RoutingQueueExporter), so answers from an earlier export in the same provider process are not reused.
+type ScriptPublishedCache struct {
+	mu        sync.Mutex
+	published map[string]bool
+}
+
+// NewScriptPublishedCache returns an empty cache.
+func NewScriptPublishedCache() *ScriptPublishedCache {
+	return &ScriptPublishedCache{published: make(map[string]bool)}
+}
+
+// Reset forgets every cached answer.
+func (c *ScriptPublishedCache) Reset() {
+	c.mu.Lock()
+	c.published = make(map[string]bool)
+	c.mu.Unlock()
+}
+
+func (c *ScriptPublishedCache) get(id string) (published bool, found bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	published, found = c.published[id]
+	return published, found
+}
+
+func (c *ScriptPublishedCache) set(id string, published bool) {
+	c.mu.Lock()
+	c.published[id] = published
+	c.mu.Unlock()
+}
 
 // isGenuinePublishedScript returns true when GET /api/v2/scripts/published/{id} succeeds, i.e. the
-// script exists and is published (the same class of script the script exporter emits). A 404/error
-// means the script is not a published, exportable script (deleted or unpublished). Results are cached
-// for the duration of the export. On a transient/non-404 error we return true (conservative: never
-// drop a script assignment because of a flaky lookup).
-func isGenuinePublishedScript(id string, sdkConfig *platformclientv2.Configuration) bool {
-	if cached, ok := scriptExportabilityCache.Load(id); ok {
-		return cached.(bool)
+// script exists and is published (the same class of script the script exporter emits), and false on a
+// 404 (deleted or unpublished). On any other error (auth, rate limit, 5xx, network) it returns true
+// without caching: never drop a script assignment because of a failed lookup, and retry it next time.
+func isGenuinePublishedScript(id string, sdkConfig *platformclientv2.Configuration, cache *ScriptPublishedCache) bool {
+	if published, found := cache.get(id); found {
+		return published
 	}
 
 	api := platformclientv2.NewScriptsApiWithConfig(sdkConfig)
 	_, resp, err := api.GetScriptsPublishedScriptId(id, "")
-
-	genuine := true
-	if err != nil {
-		// Only treat a definitive 404 as "not a genuine published script". Any other error
-		// (auth, rate limit, 5xx, network) is transient -- keep the assignment rather than risk
-		// a destructive diff.
-		if resp != nil && resp.StatusCode == 404 {
-			genuine = false
-		} else {
-			log.Printf("could not determine if script %s is published (keeping it): %v", id, err)
-			genuine = true
-		}
+	if err == nil {
+		cache.set(id, true)
+		return true
 	}
-
-	scriptExportabilityCache.Store(id, genuine)
-	return genuine
+	if resp != nil && resp.StatusCode == http.StatusNotFound {
+		cache.set(id, false)
+		return false
+	}
+	log.Printf("could not determine if script %s is published (keeping it): %v", id, err)
+	return true
 }
 
-// RemoveUnresolvedScriptGuidsWithClientConfigResolver cleans up default_script_ids on export so that
+// RemoveUnresolvedScriptGuidsResolver returns the default_script_ids resolver, using cache to avoid
+// looking up the same script more than once per export run.
+func RemoveUnresolvedScriptGuidsResolver(cache *ScriptPublishedCache) func(map[string]interface{}, any, *platformclientv2.Configuration) error {
+	return func(configMap map[string]interface{}, _ any, sdkConfig *platformclientv2.Configuration) error {
+		return removeUnresolvedScriptGuids(configMap, sdkConfig, cache)
+	}
+}
+
+// removeUnresolvedScriptGuids cleans up default_script_ids on export so that
 // genuine, user-managed scripts are preserved while references that can never be reproduced are removed.
 //
 // For each entry whose value is still a raw GUID (i.e. was not rewritten to a ${genesyscloud_script...}
@@ -198,7 +231,7 @@ func isGenuinePublishedScript(id string, sdkConfig *platformclientv2.Configurati
 //
 // Skipped when MRMO is driving the export: MRMO exports raw GUIDs and resolves source->target ids on
 // apply via its own mapping, so every script would otherwise look unresolved here and be stripped.
-func RemoveUnresolvedScriptGuidsWithClientConfigResolver(configMap map[string]interface{}, _ any, sdkConfig *platformclientv2.Configuration) error {
+func removeUnresolvedScriptGuids(configMap map[string]interface{}, sdkConfig *platformclientv2.Configuration, cache *ScriptPublishedCache) error {
 	if mrmo.IsActive() {
 		return nil
 	}
@@ -221,7 +254,7 @@ func RemoveUnresolvedScriptGuidsWithClientConfigResolver(configMap map[string]in
 			delete(innerMap, key)
 			continue
 		}
-		if !isGenuinePublishedScript(strVal, sdkConfig) {
+		if !isGenuinePublishedScript(strVal, sdkConfig, cache) {
 			delete(innerMap, key)
 		}
 	}

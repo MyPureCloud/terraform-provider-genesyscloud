@@ -2,11 +2,16 @@ package resource_exporter
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
 
 	"encoding/json"
 
 	"github.com/google/uuid"
+	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/mrmo"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util/constants"
 )
@@ -175,48 +180,86 @@ func TestUnitReplyEmailAddressSelfReferenceRouteExporterResolver(t *testing.T) {
 	}
 }
 
-// seedScriptExportabilityCache primes the per-export genuineness cache so the resolver's keep/drop
-// decision is deterministic in unit tests without hitting the scripts API. The cache is cleared
-// afterwards so tests don't leak state into each other.
-func seedScriptExportabilityCache(t *testing.T, entries map[string]bool) {
-	t.Helper()
-	for id, genuine := range entries {
-		scriptExportabilityCache.Store(id, genuine)
-	}
-	t.Cleanup(func() {
-		for id := range entries {
-			scriptExportabilityCache.Delete(id)
-		}
-	})
+// fakeScriptsAPI serves GET /api/v2/scripts/published/{id} with the status set for each id
+// (200 if not listed) and counts the calls per id. Any other request fails the test.
+type fakeScriptsAPI struct {
+	mu     sync.Mutex
+	status map[string]int
+	calls  map[string]int
+	config *platformclientv2.Configuration
 }
 
-// TestUnitRemoveUnresolvedScriptGuidsResolver verifies default_script_ids cleanup on export:
-//   - resolved ${...} references are kept,
-//   - built-in default script ids are stripped (platform-owned, not exportable),
-//   - a genuine published script GUID is KEPT (DEVTOOLING-1890 / #2639 -- no destructive drop),
-//   - a deleted/unpublished script GUID is stripped,
+func newFakeScriptsAPI(t *testing.T, status map[string]int) *fakeScriptsAPI {
+	t.Helper()
+	f := &fakeScriptsAPI{status: status, calls: make(map[string]int)}
+	const prefix = "/api/v2/scripts/published/"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || !strings.HasPrefix(r.URL.Path, prefix) {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		id := strings.TrimPrefix(r.URL.Path, prefix)
+		f.mu.Lock()
+		f.calls[id]++
+		code, ok := f.status[id]
+		f.mu.Unlock()
+		if !ok {
+			code = http.StatusOK
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(code)
+		if code == http.StatusOK {
+			_, _ = fmt.Fprintf(w, `{"id":%q,"name":"Example script"}`, id)
+			return
+		}
+		_, _ = fmt.Fprintf(w, `{"status":%d,"message":"error"}`, code)
+	}))
+	t.Cleanup(srv.Close)
+
+	f.config = platformclientv2.NewConfiguration()
+	f.config.BasePath = srv.URL
+	f.config.AccessToken = "test-token"
+	return f
+}
+
+func (f *fakeScriptsAPI) callCount(id string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls[id]
+}
+
+// TestUnitRemoveUnresolvedScriptGuidsResolver verifies default_script_ids cleanup on export, using the
+// real script lookup against a fake scripts API:
+//   - resolved ${...} references are kept, with no lookup,
+//   - built-in default script ids are stripped, with no lookup,
+//   - a published script (200) is KEPT (DEVTOOLING-1890 / #2639 -- no destructive drop),
+//   - a deleted/unpublished script (404) is stripped,
+//   - a script whose lookup fails (500) is KEPT,
 //   - an inner map that becomes empty is removed entirely,
 //   - unrelated top-level attributes are never touched.
 func TestUnitRemoveUnresolvedScriptGuidsResolver(t *testing.T) {
 	resolvedRef := "${genesyscloud_script.example.id}"
 	genuineGuid := uuid.NewString()
 	deletedGuid := uuid.NewString()
+	flakyGuid := uuid.NewString()
 
-	// genuineGuid -> published (keep), deletedGuid -> not published (drop).
-	seedScriptExportabilityCache(t, map[string]bool{
-		genuineGuid: true,
-		deletedGuid: false,
+	api := newFakeScriptsAPI(t, map[string]int{
+		deletedGuid: http.StatusNotFound,
+		flakyGuid:   http.StatusInternalServerError,
 	})
+	resolver := RemoveUnresolvedScriptGuidsResolver(NewScriptPublishedCache())
 
 	configMap := map[string]interface{}{
 		"default_script_ids": map[string]interface{}{
-			"CHAT":    resolvedRef,
-			"CALL":    genuineGuid,
-			"EMAIL":   deletedGuid,
-			"MESSAGE": constants.DefaultInboundScriptID, // built-in default -> drop
+			"CHAT":     resolvedRef,
+			"CALL":     genuineGuid,
+			"EMAIL":    deletedGuid,
+			"MESSAGE":  constants.DefaultInboundScriptID, // built-in default -> drop
+			"CALLBACK": flakyGuid,
 		},
 	}
-	if err := RemoveUnresolvedScriptGuidsWithClientConfigResolver(configMap, nil, nil); err != nil {
+	if err := resolver(configMap, nil, api.config); err != nil {
 		t.Fatalf("unexpected error from resolver: %v", err)
 	}
 	innerMap, ok := configMap["default_script_ids"].(map[string]interface{})
@@ -235,16 +278,23 @@ func TestUnitRemoveUnresolvedScriptGuidsResolver(t *testing.T) {
 	if _, exists := innerMap["MESSAGE"]; exists {
 		t.Fatalf("expected built-in default script id to be stripped, got %#v", innerMap["MESSAGE"])
 	}
+	if innerMap["CALLBACK"] != flakyGuid {
+		t.Fatalf("expected script with a failed lookup to be kept, got %#v", innerMap["CALLBACK"])
+	}
+	// Only raw, non-built-in GUIDs are looked up.
+	for id, want := range map[string]int{genuineGuid: 1, deletedGuid: 1, flakyGuid: 1, constants.DefaultInboundScriptID: 0} {
+		if got := api.callCount(id); got != want {
+			t.Fatalf("expected %d lookup(s) of %s, got %d", want, id, got)
+		}
+	}
 
 	// All entries non-exportable: the now-empty inner map should be removed entirely.
-	onlyDeleted := uuid.NewString()
-	seedScriptExportabilityCache(t, map[string]bool{onlyDeleted: false})
 	configMap = map[string]interface{}{
 		"default_script_ids": map[string]interface{}{
-			"CALL": onlyDeleted,
+			"CALL": deletedGuid,
 		},
 	}
-	if err := RemoveUnresolvedScriptGuidsWithClientConfigResolver(configMap, nil, nil); err != nil {
+	if err := resolver(configMap, nil, api.config); err != nil {
 		t.Fatalf("unexpected error from resolver: %v", err)
 	}
 	if _, exists := configMap["default_script_ids"]; exists {
@@ -257,7 +307,7 @@ func TestUnitRemoveUnresolvedScriptGuidsResolver(t *testing.T) {
 		"queue_flow_id":      queueFlowGuid,
 		"default_script_ids": nil,
 	}
-	if err := RemoveUnresolvedScriptGuidsWithClientConfigResolver(configMap, nil, nil); err != nil {
+	if err := resolver(configMap, nil, api.config); err != nil {
 		t.Fatalf("unexpected error from resolver: %v", err)
 	}
 	if configMap["queue_flow_id"] != queueFlowGuid {
@@ -274,13 +324,17 @@ func TestUnitRemoveUnresolvedScriptGuidsResolver_SkipsWhenMrmoActive(t *testing.
 	t.Cleanup(mrmo.Reset)
 
 	rawGuid := uuid.NewString()
+	api := newFakeScriptsAPI(t, map[string]int{rawGuid: http.StatusNotFound})
 	configMap := map[string]interface{}{
 		"default_script_ids": map[string]interface{}{
 			"EMAIL": rawGuid,
 		},
 	}
-	if err := RemoveUnresolvedScriptGuidsWithClientConfigResolver(configMap, nil, nil); err != nil {
+	if err := RemoveUnresolvedScriptGuidsResolver(NewScriptPublishedCache())(configMap, nil, api.config); err != nil {
 		t.Fatalf("unexpected error from resolver: %v", err)
+	}
+	if got := api.callCount(rawGuid); got != 0 {
+		t.Fatalf("expected no script lookups under MRMO, got %d", got)
 	}
 
 	innerMap, ok := configMap["default_script_ids"].(map[string]interface{})
@@ -289,5 +343,53 @@ func TestUnitRemoveUnresolvedScriptGuidsResolver_SkipsWhenMrmoActive(t *testing.
 	}
 	if innerMap["EMAIL"] != rawGuid {
 		t.Fatalf("expected raw GUID to survive under MRMO, got %#v", innerMap["EMAIL"])
+	}
+}
+
+// TestUnitScriptPublishedCache verifies the default_script_ids lookup cache:
+//   - a 200 or 404 answer is reused, so many queues sharing a script cause one lookup,
+//   - a failed lookup (500) is not cached, so it is retried,
+//   - Reset (called when an export run starts) forgets earlier answers.
+func TestUnitScriptPublishedCache(t *testing.T) {
+	genuineGuid := uuid.NewString()
+	deletedGuid := uuid.NewString()
+	flakyGuid := uuid.NewString()
+	api := newFakeScriptsAPI(t, map[string]int{
+		deletedGuid: http.StatusNotFound,
+		flakyGuid:   http.StatusInternalServerError,
+	})
+	cache := NewScriptPublishedCache()
+	resolver := RemoveUnresolvedScriptGuidsResolver(cache)
+
+	exportQueue := func() {
+		t.Helper()
+		configMap := map[string]interface{}{
+			"default_script_ids": map[string]interface{}{
+				"CALL":     genuineGuid,
+				"EMAIL":    deletedGuid,
+				"CALLBACK": flakyGuid,
+			},
+		}
+		if err := resolver(configMap, nil, api.config); err != nil {
+			t.Fatalf("unexpected error from resolver: %v", err)
+		}
+	}
+
+	// Two queues in the same export run.
+	exportQueue()
+	exportQueue()
+	for id, want := range map[string]int{genuineGuid: 1, deletedGuid: 1, flakyGuid: 2} {
+		if got := api.callCount(id); got != want {
+			t.Fatalf("same export run: expected %d lookup(s) of %s, got %d", want, id, got)
+		}
+	}
+
+	// A new export run starts: earlier answers must not be reused.
+	cache.Reset()
+	exportQueue()
+	for id, want := range map[string]int{genuineGuid: 2, deletedGuid: 2, flakyGuid: 3} {
+		if got := api.callCount(id); got != want {
+			t.Fatalf("after reset: expected %d lookup(s) of %s, got %d", want, id, got)
+		}
 	}
 }
