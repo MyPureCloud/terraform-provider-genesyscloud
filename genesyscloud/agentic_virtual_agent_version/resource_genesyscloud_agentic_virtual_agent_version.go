@@ -688,6 +688,9 @@ func expandDynamicTurnInstructions(m map[string]interface{}) *AgenticVirtualAgen
 				Similarity:  checkMap["similarity"].(string),
 				Instruction: checkMap["instruction"].(string),
 			}
+			if cm, ok := checkMap["comparison_method"].(string); ok {
+				check.ComparisonMethod = cm
+			}
 			dti.RepetitionChecks = append(dti.RepetitionChecks, check)
 		}
 	}
@@ -1087,11 +1090,17 @@ func flattenDynamicTurnInstructions(dti *AgenticVirtualAgentDynamicTurnInstructi
 	if len(dti.RepetitionChecks) > 0 {
 		checks := make([]interface{}, 0, len(dti.RepetitionChecks))
 		for _, c := range dti.RepetitionChecks {
+			// The API may omit comparisonMethod on read; it defaults to Text.
+			comparisonMethod := c.ComparisonMethod
+			if comparisonMethod == "" {
+				comparisonMethod = "Text"
+			}
 			checks = append(checks, map[string]interface{}{
-				"type":        c.Type,
-				"messages":    c.Messages,
-				"similarity":  c.Similarity,
-				"instruction": c.Instruction,
+				"type":              c.Type,
+				"messages":          c.Messages,
+				"comparison_method": comparisonMethod,
+				"similarity":        c.Similarity,
+				"instruction":       c.Instruction,
 			})
 		}
 		dtiMap["repetition_check"] = checks
