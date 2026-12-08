@@ -250,6 +250,21 @@ func buildUserVideoSettings(userSettings []interface{}) *platformclientv2.Uservi
 	return userVideoSettings
 }
 
+func buildVideoRecordingSettings(recordingSettings []interface{}) *platformclientv2.Videorecordingsettings {
+	if len(recordingSettings) < 1 || recordingSettings[0] == nil {
+		return nil
+	}
+	cfg := recordingSettings[0].(map[string]interface{})
+	recording := &platformclientv2.Videorecordingsettings{}
+	if v, ok := cfg["allowed"].(bool); ok {
+		recording.Allowed = &v
+	}
+	if v, ok := cfg["consent_mode"].(string); ok && v != "" {
+		recording.ConsentMode = &v
+	}
+	return recording
+}
+
 func buildVideoSettings(d *schema.ResourceData) *platformclientv2.Videosettings {
 	value, ok := d.GetOk("video")
 	if !ok {
@@ -282,6 +297,9 @@ func buildVideoSettings(d *schema.ResourceData) *platformclientv2.Videosettings 
 
 	if v, ok := cfg["user"]; ok && v != nil {
 		videoSettings.User = buildUserVideoSettings(v.([]interface{}))
+	}
+	if v, ok := cfg["recording"]; ok && v != nil {
+		videoSettings.Recording = buildVideoRecordingSettings(v.([]interface{}))
 	}
 
 	return videoSettings
@@ -344,6 +362,20 @@ func FlattenUserVideoSettings(userSettings *platformclientv2.Uservideosettings) 
 	return []interface{}{result}
 }
 
+func flattenVideoRecordingSettings(recording *platformclientv2.Videorecordingsettings) []interface{} {
+	if recording == nil {
+		return nil
+	}
+	result := map[string]interface{}{}
+	if recording.Allowed != nil {
+		result["allowed"] = *recording.Allowed
+	}
+	if recording.ConsentMode != nil {
+		result["consent_mode"] = *recording.ConsentMode
+	}
+	return []interface{}{result}
+}
+
 func FlattenVideoSettings(videoSettings *platformclientv2.Videosettings) []interface{} {
 	if videoSettings == nil {
 		return nil
@@ -364,6 +396,10 @@ func FlattenVideoSettings(videoSettings *platformclientv2.Videosettings) []inter
 
 	if videoSettings.User != nil {
 		result["user"] = FlattenUserVideoSettings(videoSettings.User)
+	}
+
+	if videoSettings.Recording != nil {
+		result["recording"] = flattenVideoRecordingSettings(videoSettings.Recording)
 	}
 
 	return []interface{}{result}
