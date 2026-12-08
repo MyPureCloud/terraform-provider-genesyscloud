@@ -344,11 +344,17 @@ func updateFunctionDataActionDraft(ctx context.Context, d *schema.ResourceData, 
 		if err != nil {
 			return resp, util.BuildAPIDiagnosticError(ResourceType, fmt.Sprintf("Failed to read integration action %s error: %s", d.Id(), err), resp)
 		}
+		if action == nil || action.Version == nil {
+			return resp, util.BuildAPIDiagnosticError(ResourceType, fmt.Sprintf("Failed to read draft version for integration action %s", d.Id()), resp)
+		}
 
 		version = *action.Version
 		log.Printf("DEBUG: Got version from draft: %d", version)
 		return resp, nil
 	})
+	if diagErr != nil {
+		return diagErr
+	}
 
 	log.Printf("DEBUG: Publishing action as publish=true")
 	diagErr = util.RetryWhen(util.IsStatus400, func() (*platformclientv2.APIResponse, diag.Diagnostics) {
