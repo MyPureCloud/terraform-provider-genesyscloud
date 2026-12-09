@@ -126,6 +126,7 @@ resource "genesyscloud_externalcontacts_contact" "contact" {
   survey_opt_out           = false
   external_system_url      = "https://systemUrl.com"
   external_organization_id = genesyscloud_externalcontacts_organization.example_org.id
+  division_id              = genesyscloud_auth_division.example.id
 }
 ```
 
@@ -136,6 +137,7 @@ resource "genesyscloud_externalcontacts_contact" "contact" {
 
 - `address` (Block List, Max: 1) Contact address. (see [below for nested schema](#nestedblock--address))
 - `cell_phone` (Block List, Max: 1) Contact call phone settings. (see [below for nested schema](#nestedblock--cell_phone))
+- `division_id` (String) The division to which this external contact belongs. If not set, contact is available for all divisions.
 - `external_organization_id` (String) External organization for this external contact
 - `external_system_url` (String) Contact external system url.
 - `facebook_id` (Block List, Max: 1) Contact facebook account informations. (see [below for nested schema](#nestedblock--facebook_id))
@@ -287,4 +289,3 @@ Optional:
 - `display` (String) Display string of the phone number.
 - `e164` (String) Phone number in e164 format.
 - `extension` (Number) Phone extension.
-

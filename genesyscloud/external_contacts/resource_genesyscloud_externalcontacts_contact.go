@@ -154,6 +154,11 @@ func readExternalContact(ctx context.Context, d *schema.ResourceData, meta inter
 		resourcedata.SetNillableValueWithInterfaceArrayWithFunc(d, "facebook_id", externalContact.FacebookId, flattenSdkFacebookId)
 		resourcedata.SetNillableValue(d, "survey_opt_out", externalContact.SurveyOptOut)
 		resourcedata.SetNillableValue(d, "external_system_url", externalContact.ExternalSystemUrl)
+		if externalContact.Division != nil && externalContact.Division.Id != nil {
+			_ = d.Set("division_id", *externalContact.Division.Id)
+		} else {
+			_ = d.Set("division_id", nil)
+		}
 		if externalContact.ExternalOrganization != nil && externalContact.ExternalOrganization.Id != nil {
 			_ = d.Set("external_organization_id", externalContact.ExternalOrganization.Id)
 		}

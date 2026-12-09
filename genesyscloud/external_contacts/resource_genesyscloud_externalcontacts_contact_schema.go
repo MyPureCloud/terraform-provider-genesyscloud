@@ -212,6 +212,12 @@ func ResourceExternalContact() *schema.Resource {
 		},
 		SchemaVersion: 1,
 		Schema: map[string]*schema.Schema{
+			"division_id": {
+				Description: "The division to which this external contact belongs. If not set, contact is available for all divisions.",
+				Type:        schema.TypeString,
+				Optional:    true,
+				Computed:    true,
+			},
 			"first_name": {
 				Description: "The first name of the contact.",
 				Type:        schema.TypeString,
@@ -342,6 +348,7 @@ func ExternalContactExporter() *resourceExporter.ResourceExporter {
 		GetResourcesFunc: provider.GetAllWithPooledClient(getAllAuthExternalContacts),
 		RefAttrs: map[string]*resourceExporter.RefAttrSettings{
 			"external_organization_id": {RefType: externalContactsOrganization.ResourceType},
+			"division_id":              {RefType: "genesyscloud_auth_division"},
 		},
 	}
 }
