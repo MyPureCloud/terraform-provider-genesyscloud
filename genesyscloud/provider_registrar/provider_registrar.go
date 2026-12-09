@@ -137,6 +137,7 @@ import (
 	routingUtilization "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/routing_utilization"
 	routingUtilizationLabel "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/routing_utilization_label"
 	routingWrapupcode "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/routing_wrapupcode"
+	screenMonitoringSettings "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/screen_monitoring_settings"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/scripts"
 	sttCategory "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/speechandtextanalytics_category"
 	dictionaryFeedback "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/speechandtextanalytics_dictionaryfeedback"
@@ -353,6 +354,7 @@ func registerResources() {
 	recMediaRetPolicy.SetRegistrar(regInstance)                            //Registering recording media retention policies
 	recordingSettings.SetRegistrar(regInstance)                            //Registering recording settings
 	analyticsDataretentionSettings.SetRegistrar(regInstance)               //Registering analytics data retention settings
+	screenMonitoringSettings.SetRegistrar(regInstance)                     //Registering screen monitoring settings
 	responsemanagementResponse.SetRegistrar(regInstance)                   //Registering responsemanagement responses
 	responsemanagementResponseasset.SetRegistrar(regInstance)              //Registering responsemanagement response asset
 	respmanagementLibrary.SetRegistrar(regInstance)                        //Registering responsemanagement library
