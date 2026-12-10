@@ -231,3 +231,74 @@ resource "genesyscloud_agentic_virtual_agent_version" "mcp_tool_example" {
     }
   }
 }
+
+# External A2A agents are configured outside this provider. This resource is disabled so the
+# repository's example acceptance test does not call Genesys Cloud with a placeholder ID. Copy the
+# definition into an active version and replace the target ID with an existing external A2A server ID.
+resource "genesyscloud_agentic_virtual_agent_version" "a2a_tool_example" {
+  count = 0
+
+  agent_id = genesyscloud_agentic_virtual_agent.example_agent.id
+
+  definition {
+    role         = "You are an order support agent for ACME Corp."
+    instructions = ["Delegate order-status questions to the external order agent"]
+
+    tools {
+      type        = "ExternalA2AServer"
+      name        = "Order Agent"
+      description = "External agent that answers questions about existing orders"
+
+      target {
+        id = "00000000-0000-0000-0000-000000000000"
+      }
+
+      # Input values are sent to the external agent as A2A message metadata, keyed by target_name.
+      # Do not use them for credentials or tokens.
+      inputs {
+        target_name      = "order_id"
+        type             = "OrderId"
+        source           = "User"
+        required         = true
+        fallback_to_user = true
+      }
+
+      output = "OrderStatus"
+
+      input_validation {
+        type             = "Python"
+        if_condition     = "order_id is not None"
+        else_instruction = "Ask the customer for an order ID."
+      }
+
+      errors {
+        type        = "OrderAgentFailed"
+        instruction = "Apologize and offer to try again later."
+      }
+    }
+
+    types {
+      name        = "OrderId"
+      type        = "string"
+      description = "Customer order ID"
+      direction   = "Input"
+    }
+
+    types {
+      name        = "OrderStatus"
+      type        = "string"
+      description = "Status returned by the external order agent"
+      direction   = "Output"
+      enum_values = ["Processing", "Shipped", "Delivered"]
+    }
+
+    types {
+      name                = "OrderAgentFailed"
+      type                = "A2AError"
+      description         = "The external order agent could not complete the request"
+      direction           = "Output"
+      error_codes         = ["AgentTimeout", "AgentUnavailable", "TaskFailed", "RemoteAgentRateLimited"]
+      default_instruction = "Tell the customer that order lookup is temporarily unavailable."
+    }
+  }
+}
