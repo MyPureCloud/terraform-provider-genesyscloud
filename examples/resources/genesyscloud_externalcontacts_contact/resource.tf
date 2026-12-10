@@ -71,4 +71,5 @@ resource "genesyscloud_externalcontacts_contact" "contact" {
   survey_opt_out           = false
   external_system_url      = "https://systemUrl.com"
   external_organization_id = genesyscloud_externalcontacts_organization.example_org.id
+  division_id              = genesyscloud_auth_division.example.id
 }

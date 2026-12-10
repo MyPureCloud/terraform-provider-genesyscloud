@@ -32,6 +32,7 @@ func getExternalContactFromResourceData(d *schema.ResourceData) platformclientv2
 	surveyOptOut := d.Get("survey_opt_out").(bool)
 	externalSystemUrl := d.Get("external_system_url").(string)
 	externalOrganizationId := d.Get("external_organization_id").(string)
+	divisionId := d.Get("division_id").(string)
 
 	externalContact := platformclientv2.Externalcontact{
 		FirstName:         &firstName,
@@ -57,6 +58,9 @@ func getExternalContactFromResourceData(d *schema.ResourceData) platformclientv2
 
 	if externalOrganizationId != "" {
 		externalContact.ExternalOrganization = &platformclientv2.Externalorganization{Id: &externalOrganizationId}
+	}
+	if divisionId != "" {
+		externalContact.Division = &platformclientv2.Writablestarrabledivision{Id: &divisionId}
 	}
 
 	return externalContact
