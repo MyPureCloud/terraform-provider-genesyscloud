@@ -72,6 +72,7 @@ func createEvaluationForm(ctx context.Context, d *schema.ResourceData, meta inte
 	if dialect, ok := d.Get("dialect").(string); ok && dialect != "" {
 		evaluationForm.Dialect = &dialect
 	}
+	evaluationForm.EvaluationFormType = resourcedata.GetNillableValue[string](d, "evaluation_form_type")
 
 	log.Printf("Creating Evaluation Form %s", name)
 	formResponse, proxyResponse, err := proxy.createQualityFormsEvaluation(ctx, evaluationForm)
@@ -150,6 +151,7 @@ func readEvaluationForm(ctx context.Context, d *schema.ResourceData, meta interf
 		resourcedata.SetNillableValue(d, "name", evaluationForm.Name)
 		resourcedata.SetNillableTime(d, "modified_date", evaluationForm.ModifiedDate)
 		resourcedata.SetNillableValue(d, "dialect", evaluationForm.Dialect)
+		resourcedata.SetNillableValue(d, "evaluation_form_type", evaluationForm.EvaluationFormType)
 		resourcedata.SetNillableValue(d, "weight_mode", evaluationForm.WeightMode)
 		resourcedata.SetNillableValue(d, "latest_version_form_name", evaluationForm.LatestVersionFormName)
 		flattenDivisionId(d, evaluationForm.Division)
@@ -213,6 +215,7 @@ func updateEvaluationForm(ctx context.Context, d *schema.ResourceData, meta inte
 		if dialect, ok := d.Get("dialect").(string); ok && dialect != "" {
 			evaluationForm.Dialect = &dialect
 		}
+		evaluationForm.EvaluationFormType = resourcedata.GetNillableValue[string](d, "evaluation_form_type")
 
 		log.Printf("Updating Evaluation Form %s", name)
 		updatedForm, proxyResponse, err := proxy.updateQualityFormsEvaluation(ctx, idToUse, evaluationForm)
