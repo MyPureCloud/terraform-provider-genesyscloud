@@ -396,6 +396,8 @@ func TestUnitBuildSdkMediaSettingCallback(t *testing.T) {
 					"answering_machine_flow_id":        "321",
 					"edge_group_id":                    "edge-group-123",
 					"site_id":                          "site-456",
+					"enable_agent_reservation":         true,
+					"max_callback_delay_hours":         168,
 				},
 			},
 			expected: &platformclientv2.Callbackmediasettings{
@@ -415,6 +417,8 @@ func TestUnitBuildSdkMediaSettingCallback(t *testing.T) {
 				AnsweringMachineFlow:         &platformclientv2.Domainentityref{Id: platformclientv2.String("321")},
 				EdgeGroup:                    &platformclientv2.Domainentityref{Id: platformclientv2.String("edge-group-123")},
 				Site:                         &platformclientv2.Domainentityref{Id: platformclientv2.String("site-456")},
+				EnableAgentReservation:       platformclientv2.Bool(true),
+				MaxCallbackDelayHours:        platformclientv2.Int(168),
 			},
 		},
 		{
@@ -438,6 +442,8 @@ func TestUnitBuildSdkMediaSettingCallback(t *testing.T) {
 					"answering_machine_flow_id":        "",
 					"edge_group_id":                    "",
 					"site_id":                          "",
+					"enable_agent_reservation":         false,
+					"max_callback_delay_hours":         0,
 				},
 			},
 			expected: &platformclientv2.Callbackmediasettings{
@@ -457,6 +463,11 @@ func TestUnitBuildSdkMediaSettingCallback(t *testing.T) {
 				AnsweringMachineFlow:         nil,
 				EdgeGroup:                    nil,
 				Site:                         nil,
+				// enable_agent_reservation is force-sent like enable_auto_dial_and_end (schema Default: false).
+				EnableAgentReservation: platformclientv2.Bool(false),
+				// max_callback_delay_hours is omitted on 0 like max_retry_count (0 is outside its 1-720 valid range,
+				// so it can only mean "unset").
+				MaxCallbackDelayHours: nil,
 			},
 		},
 		{
@@ -481,6 +492,8 @@ func TestUnitBuildSdkMediaSettingCallback(t *testing.T) {
 				AnsweringMachineFlow:         nil,
 				EdgeGroup:                    nil,
 				Site:                         nil,
+				EnableAgentReservation:       nil,
+				MaxCallbackDelayHours:        nil,
 			},
 		},
 	}
@@ -708,6 +721,43 @@ func TestUnitFlattenAndBuildCallbackSiteId(t *testing.T) {
 	assert.NotNil(t, rebuilt)
 	assert.NotNil(t, rebuilt.Site, "Site should not be nil after round-trip")
 	assert.Equal(t, siteId, *rebuilt.Site.Id, "Site ID should survive the round-trip")
+}
+
+// This test proves that enable_agent_reservation and max_callback_delay_hours survive the
+// flatten (read) and build (write) round-trip. It specifically covers an explicit/defaulted
+// false for enable_agent_reservation, since that field's schema Default is false and the build
+// side must force-send it (allowZeroValue=true) rather than drop it as "unset" the way a plain
+// Optional field like max_retry_count does.
+func TestUnitFlattenAndBuildCallbackAgentReservationAndMaxDelay(t *testing.T) {
+	// Simulate what the API returns: agent reservation explicitly disabled, a real max delay set.
+	apiResponse := &platformclientv2.Callbackmediasettings{
+		AlertingTimeoutSeconds: platformclientv2.Int(30),
+		ServiceLevel: &platformclientv2.Servicelevel{
+			Percentage: platformclientv2.Float64(0.8),
+			DurationMs: platformclientv2.Int(20000),
+		},
+		EnableAutoAnswer:       platformclientv2.Bool(false),
+		Mode:                   platformclientv2.String("CustomerFirst"),
+		EnableAgentReservation: platformclientv2.Bool(false),
+		MaxCallbackDelayHours:  platformclientv2.Int(168),
+	}
+
+	// FLATTEN: Simulate reading from API → Terraform state
+	flattened := flattenMediaSettingCallback(apiResponse)
+	assert.NotNil(t, flattened)
+	assert.Len(t, flattened, 1)
+
+	flatMap := flattened[0].(map[string]interface{})
+	assert.Equal(t, false, flatMap["enable_agent_reservation"], "enable_agent_reservation should match the API value")
+	assert.Equal(t, 168, flatMap["max_callback_delay_hours"], "max_callback_delay_hours should match the API value")
+
+	// BUILD: Simulate writing from Terraform state → API request
+	rebuilt := buildSdkMediaSettingCallback(flattened)
+	assert.NotNil(t, rebuilt)
+	assert.NotNil(t, rebuilt.EnableAgentReservation, "EnableAgentReservation should not be nil after round-trip even though its value is false")
+	assert.Equal(t, false, *rebuilt.EnableAgentReservation, "EnableAgentReservation should survive the round-trip")
+	assert.NotNil(t, rebuilt.MaxCallbackDelayHours, "MaxCallbackDelayHours should not be nil after round-trip")
+	assert.Equal(t, 168, *rebuilt.MaxCallbackDelayHours, "MaxCallbackDelayHours should survive the round-trip")
 }
 
 func buildRoutingQueueResourceMap(tId string, tName string, testRoutingQueue platformclientv2.Createqueuerequest) map[string]interface{} {
@@ -992,6 +1042,10 @@ func generateCallbackMediaSettings() platformclientv2.Callbackmediasettings {
 		Mode:                         platformclientv2.String("AgentFirst"),
 		AutoAnswerAlertToneSeconds:   platformclientv2.Float64(12),
 		ManualAnswerAlertToneSeconds: platformclientv2.Float64(10),
+		// Set explicitly (like EnableAutoDialAndEnd above) because enable_agent_reservation has a
+		// schema Default of false that the build side force-sends; leaving this nil here would make
+		// the flatten->build round trip inject a false the original fixture never had.
+		EnableAgentReservation: platformclientv2.Bool(true),
 	}
 }
 

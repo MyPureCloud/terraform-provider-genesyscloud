@@ -383,6 +383,18 @@ var (
 				Type:        schema.TypeString,
 				Optional:    true,
 			},
+			"enable_agent_reservation": {
+				Description: "The property to enable pre-dial agent reservation.",
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Default:     false,
+			},
+			"max_callback_delay_hours": {
+				Description:  "The max amount of time a callback can be scheduled out into the future, in hours. Allowable values in range 1 - 720 hours (inclusive).",
+				Type:         schema.TypeInt,
+				Optional:     true,
+				ValidateFunc: validation.IntBetween(1, 720),
+			},
 		},
 	}
 

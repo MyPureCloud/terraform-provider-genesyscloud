@@ -1444,12 +1444,14 @@ func TestAccResourceRoutingQueueCallbackCustomerFirst(t *testing.T) {
 func TestAccResourceRoutingQueueCallbackEdgeGroupAndSite(t *testing.T) {
 	t.Parallel()
 	var (
-		queueResourceLabel = "test-queue-callback-edgegroup-site"
-		queueName          = "TF Queue EdgeGroup Site " + uuid.NewString()
-		alertTimeout       = "7"
-		slPercent          = "0.5"
-		slDuration         = "1000"
-		callbackMode       = "CustomerFirst"
+		queueResourceLabel     = "test-queue-callback-edgegroup-site"
+		queueName              = "TF Queue EdgeGroup Site " + uuid.NewString()
+		alertTimeout           = "7"
+		slPercent              = "0.5"
+		slDuration             = "1000"
+		callbackMode           = "CustomerFirst"
+		maxCallbackDelayHours1 = "168"
+		maxCallbackDelayHours2 = "336"
 
 		// Edge group prerequisites
 		trunkBaseResourceLabel = "trunk_base_for_eg"
@@ -1509,6 +1511,8 @@ func TestAccResourceRoutingQueueCallbackEdgeGroupAndSite(t *testing.T) {
 						"live_voice_reaction_type = "+strconv.Quote("TransferToQueue"),
 						"answering_machine_reaction_type = "+strconv.Quote("HangUp"),
 						"edge_group_id = "+edgeGroupRef,
+						"enable_agent_reservation = "+util.TrueValue,
+						"max_callback_delay_hours = "+maxCallbackDelayHours1,
 					),
 				),
 				Check: resource.ComposeTestCheckFunc(
@@ -1516,10 +1520,16 @@ func TestAccResourceRoutingQueueCallbackEdgeGroupAndSite(t *testing.T) {
 					resource.TestCheckResourceAttr(queuePath, "media_settings_callback.0.mode", callbackMode),
 					resource.TestCheckResourceAttrPair(queuePath, "media_settings_callback.0.edge_group_id",
 						"genesyscloud_telephony_providers_edges_edge_group."+edgeGroupResourceLabel, "id"),
+					resource.TestCheckResourceAttr(queuePath, "media_settings_callback.0.enable_agent_reservation", util.TrueValue),
+					resource.TestCheckResourceAttr(queuePath, "media_settings_callback.0.max_callback_delay_hours", maxCallbackDelayHours1),
 				),
 			},
 			{
-				// Step 2: Update — switch from edge_group_id to site_id
+				// Step 2: Update — switch from edge_group_id to site_id, and flip/change the two
+				// new fields to prove they round-trip on update too (not just create). Flipping
+				// enable_agent_reservation to false in particular proves the build side force-sends
+				// an explicit false instead of silently dropping it (see GetNillableValueFromMap's
+				// allowZeroValue usage in buildSdkMediaSettingCallback).
 				Config: trunkBaseConfig + edgeGroupConfig + GenerateRoutingQueueResourceBasic(
 					queueResourceLabel,
 					queueName,
@@ -1536,6 +1546,8 @@ func TestAccResourceRoutingQueueCallbackEdgeGroupAndSite(t *testing.T) {
 						"live_voice_reaction_type = "+strconv.Quote("TransferToQueue"),
 						"answering_machine_reaction_type = "+strconv.Quote("HangUp"),
 						"site_id = "+strconv.Quote(siteID),
+						"enable_agent_reservation = "+util.FalseValue,
+						"max_callback_delay_hours = "+maxCallbackDelayHours2,
 					),
 				),
 				Check: resource.ComposeTestCheckFunc(
@@ -1543,6 +1555,8 @@ func TestAccResourceRoutingQueueCallbackEdgeGroupAndSite(t *testing.T) {
 					resource.TestCheckResourceAttr(queuePath, "media_settings_callback.0.mode", callbackMode),
 					resource.TestCheckResourceAttr(queuePath, "media_settings_callback.0.site_id", siteID),
 					resource.TestCheckResourceAttr(queuePath, "media_settings_callback.0.edge_group_id", ""),
+					resource.TestCheckResourceAttr(queuePath, "media_settings_callback.0.enable_agent_reservation", util.FalseValue),
+					resource.TestCheckResourceAttr(queuePath, "media_settings_callback.0.max_callback_delay_hours", maxCallbackDelayHours2),
 				),
 			},
 			{
