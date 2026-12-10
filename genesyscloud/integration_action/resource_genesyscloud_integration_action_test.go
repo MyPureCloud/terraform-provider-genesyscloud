@@ -327,6 +327,65 @@ func TestAccResourceIntegrationActionFunctionData(t *testing.T) {
 		transMapValDefault2 = "NotKnown"
 	)
 
+	// firstActionConfig is the step 1 config. Step 2 reuses it with a different zip, so the only change
+	// is function_config.file_path: an in-place update that must keep the action id (DEVTOOLING-1886).
+	firstActionConfig := func(filePath string) string {
+		return integration.GenerateIntegrationResource(
+			integResourceLabel1,
+			util.NullValue,
+			strconv.Quote(integTypeID),
+		) + generateIntegrationActionResource(
+			actionResourceLabel1,
+			actionName1,
+			actionCateg1,
+			"genesyscloud_integration."+integResourceLabel1+".id",
+			util.NullValue, // Secure default (false)
+			util.NullValue, // Timeout default
+			util.GenerateJsonSchemaDocStr(inputAttr1),  // contract_input
+			util.GenerateJsonSchemaDocStr(outputAttr1), // contract_output
+			generateIntegrationActionConfigRequest(
+				reqUrlTemplate1, // Use the variable to fix linter error
+				reqType1,
+				util.NullValue, // Default req template
+				"headers = {}", // Empty headers object as API expects
+			),
+			generateIntegrationActionConfigResponse(
+				util.NullValue,                  // Default success template
+				"translation_map = {}",          // Empty translation_map as API expects
+				"translation_map_defaults = {}", // Empty translation_map_defaults as API expects
+			),
+			generateIntegrationActionFunctionConfig(
+				strconv.Quote(description1),
+				strconv.Quote(handler1),
+				strconv.Quote(runtime1),
+				timeout1,
+				strconv.Quote(filePath),
+			),
+		)
+	}
+
+	// The action id after step 1, checked again after the in-place zip update in step 2.
+	actionAddress := "genesyscloud_integration_action." + actionResourceLabel1
+	var firstActionId string
+	saveActionId := func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[actionAddress]
+		if !ok {
+			return fmt.Errorf("%s not found in state", actionAddress)
+		}
+		firstActionId = rs.Primary.ID
+		return nil
+	}
+	checkActionIdUnchanged := func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[actionAddress]
+		if !ok {
+			return fmt.Errorf("%s not found in state", actionAddress)
+		}
+		if rs.Primary.ID != firstActionId {
+			return fmt.Errorf("updating the zip changed the action id from %s to %s (a new action was created)", firstActionId, rs.Primary.ID)
+		}
+		return nil
+	}
+
 	// Note: This test validates the schema structure for function_config
 	// The actual file validation will be tested in integration tests
 
@@ -337,39 +396,9 @@ func TestAccResourceIntegrationActionFunctionData(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				// Create an integration and an associated function data action
-				Config: integration.GenerateIntegrationResource(
-					integResourceLabel1,
-					util.NullValue,
-					strconv.Quote(integTypeID),
-				) + generateIntegrationActionResource(
-					actionResourceLabel1,
-					actionName1,
-					actionCateg1,
-					"genesyscloud_integration."+integResourceLabel1+".id",
-					util.NullValue, // Secure default (false)
-					util.NullValue, // Timeout default
-					util.GenerateJsonSchemaDocStr(inputAttr1),  // contract_input
-					util.GenerateJsonSchemaDocStr(outputAttr1), // contract_output
-					generateIntegrationActionConfigRequest(
-						reqUrlTemplate1, // Use the variable to fix linter error
-						reqType1,
-						util.NullValue, // Default req template
-						"headers = {}", // Empty headers object as API expects
-					),
-					generateIntegrationActionConfigResponse(
-						util.NullValue,                  // Default success template
-						"translation_map = {}",          // Empty translation_map as API expects
-						"translation_map_defaults = {}", // Empty translation_map_defaults as API expects
-					),
-					generateIntegrationActionFunctionConfig(
-						strconv.Quote(description1),
-						strconv.Quote(handler1),
-						strconv.Quote(runtime1),
-						timeout1,
-						strconv.Quote(filePath1),
-					),
-				),
+				Config: firstActionConfig(filePath1),
 				Check: resource.ComposeTestCheckFunc(
+					saveActionId,
 					resource.TestCheckResourceAttr("genesyscloud_integration_action."+actionResourceLabel1, "name", actionName1),
 					resource.TestCheckResourceAttr("genesyscloud_integration_action."+actionResourceLabel1, "category", actionCateg1),
 					resource.TestCheckResourceAttr("genesyscloud_integration_action."+actionResourceLabel1, "secure", util.FalseValue),
@@ -386,6 +415,18 @@ func TestAccResourceIntegrationActionFunctionData(t *testing.T) {
 				),
 				// Function actions: API rewrites request_url_template to the function id and
 				// may omit empty header/translation maps. function_config (incl. file_path) stays stable.
+				ExpectNonEmptyPlan: true,
+			},
+			{
+				// Update only the zip. This is an in-place update, so the action id must not change
+				// (DEVTOOLING-1886: the update used to create a second action with a new id).
+				Config: firstActionConfig(filePath2),
+				Check: resource.ComposeTestCheckFunc(
+					checkActionIdUnchanged,
+					resource.TestCheckResourceAttr(actionAddress, "name", actionName1),
+					resource.TestCheckResourceAttr(actionAddress, "function_config.0.file_path", filePath2),
+					resource.TestCheckResourceAttrSet(actionAddress, "function_config.0.file_content_hash"),
+				),
 				ExpectNonEmptyPlan: true,
 			},
 			{
