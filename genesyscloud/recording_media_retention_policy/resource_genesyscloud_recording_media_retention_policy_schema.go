@@ -564,6 +564,24 @@ func ResourceMediaRetentionPolicy() *schema.Resource {
 				Type:        schema.TypeInt,
 				Optional:    true,
 			},
+			"percentage": {
+				Description:  "Percentage of conversations to sample for evaluation, from 0.00 to 100.00. When 0 or unset, percentage sampling is not used and max_number_evaluations applies.",
+				Type:         schema.TypeFloat,
+				Optional:     true,
+				ValidateFunc: validation.FloatBetween(0, 100),
+			},
+			"minimum": {
+				Description: "Minimum number of evaluations to create when percentage sampling is used.",
+				Type:        schema.TypeInt,
+				Optional:    true,
+			},
+			"agent_connected_time_criteria": {
+				Description: "Only create evaluations for conversations whose agent connected time matches this duration condition.",
+				Type:        schema.TypeList,
+				MaxItems:    1,
+				Optional:    true,
+				Elem:        durationCondition,
+			},
 			"evaluation_form_id": {
 				Description: "",
 				Type:        schema.TypeString,

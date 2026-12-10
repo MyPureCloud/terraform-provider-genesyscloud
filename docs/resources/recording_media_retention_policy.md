@@ -204,11 +204,25 @@ Optional:
 
 Optional:
 
+- `agent_connected_time_criteria` (Block List, Max: 1) Only create evaluations for conversations whose agent connected time matches this duration condition. (see [below for nested schema](#nestedblock--actions--assign_metered_assignment_by_agent--agent_connected_time_criteria))
 - `evaluation_form_id` (String)
 - `evaluator_ids` (List of String)
 - `max_number_evaluations` (Number)
+- `minimum` (Number) Minimum number of evaluations to create when percentage sampling is used.
+- `percentage` (Number) Percentage of conversations to sample for evaluation, from 0.00 to 100.00. When 0 or unset, percentage sampling is not used and max_number_evaluations applies.
 - `time_interval` (Block List, Max: 1) (see [below for nested schema](#nestedblock--actions--assign_metered_assignment_by_agent--time_interval))
 - `time_zone` (String)
+
+<a id="nestedblock--actions--assign_metered_assignment_by_agent--agent_connected_time_criteria"></a>
+### Nested Schema for `actions.assign_metered_assignment_by_agent.agent_connected_time_criteria`
+
+Optional:
+
+- `duration_mode` (String)
+- `duration_operator` (String)
+- `duration_range` (String)
+- `duration_target` (String)
+
 
 <a id="nestedblock--actions--assign_metered_assignment_by_agent--time_interval"></a>
 ### Nested Schema for `actions.assign_metered_assignment_by_agent.time_interval`
@@ -442,11 +456,25 @@ Optional:
 
 Optional:
 
+- `agent_connected_time_criteria` (Block List, Max: 1) Only create evaluations for conversations whose agent connected time matches this duration condition. (see [below for nested schema](#nestedblock--media_policies--call_policy--actions--assign_metered_assignment_by_agent--agent_connected_time_criteria))
 - `evaluation_form_id` (String)
 - `evaluator_ids` (List of String)
 - `max_number_evaluations` (Number)
+- `minimum` (Number) Minimum number of evaluations to create when percentage sampling is used.
+- `percentage` (Number) Percentage of conversations to sample for evaluation, from 0.00 to 100.00. When 0 or unset, percentage sampling is not used and max_number_evaluations applies.
 - `time_interval` (Block List, Max: 1) (see [below for nested schema](#nestedblock--media_policies--call_policy--actions--assign_metered_assignment_by_agent--time_interval))
 - `time_zone` (String)
+
+<a id="nestedblock--media_policies--call_policy--actions--assign_metered_assignment_by_agent--agent_connected_time_criteria"></a>
+### Nested Schema for `media_policies.call_policy.actions.assign_metered_assignment_by_agent.agent_connected_time_criteria`
+
+Optional:
+
+- `duration_mode` (String)
+- `duration_operator` (String)
+- `duration_range` (String)
+- `duration_target` (String)
+
 
 <a id="nestedblock--media_policies--call_policy--actions--assign_metered_assignment_by_agent--time_interval"></a>
 ### Nested Schema for `media_policies.call_policy.actions.assign_metered_assignment_by_agent.time_interval`
@@ -670,11 +698,25 @@ Optional:
 
 Optional:
 
+- `agent_connected_time_criteria` (Block List, Max: 1) Only create evaluations for conversations whose agent connected time matches this duration condition. (see [below for nested schema](#nestedblock--media_policies--chat_policy--actions--assign_metered_assignment_by_agent--agent_connected_time_criteria))
 - `evaluation_form_id` (String)
 - `evaluator_ids` (List of String)
 - `max_number_evaluations` (Number)
+- `minimum` (Number) Minimum number of evaluations to create when percentage sampling is used.
+- `percentage` (Number) Percentage of conversations to sample for evaluation, from 0.00 to 100.00. When 0 or unset, percentage sampling is not used and max_number_evaluations applies.
 - `time_interval` (Block List, Max: 1) (see [below for nested schema](#nestedblock--media_policies--chat_policy--actions--assign_metered_assignment_by_agent--time_interval))
 - `time_zone` (String)
+
+<a id="nestedblock--media_policies--chat_policy--actions--assign_metered_assignment_by_agent--agent_connected_time_criteria"></a>
+### Nested Schema for `media_policies.chat_policy.actions.assign_metered_assignment_by_agent.agent_connected_time_criteria`
+
+Optional:
+
+- `duration_mode` (String)
+- `duration_operator` (String)
+- `duration_range` (String)
+- `duration_target` (String)
+
 
 <a id="nestedblock--media_policies--chat_policy--actions--assign_metered_assignment_by_agent--time_interval"></a>
 ### Nested Schema for `media_policies.chat_policy.actions.assign_metered_assignment_by_agent.time_interval`
@@ -897,11 +939,25 @@ Optional:
 
 Optional:
 
+- `agent_connected_time_criteria` (Block List, Max: 1) Only create evaluations for conversations whose agent connected time matches this duration condition. (see [below for nested schema](#nestedblock--media_policies--email_policy--actions--assign_metered_assignment_by_agent--agent_connected_time_criteria))
 - `evaluation_form_id` (String)
 - `evaluator_ids` (List of String)
 - `max_number_evaluations` (Number)
+- `minimum` (Number) Minimum number of evaluations to create when percentage sampling is used.
+- `percentage` (Number) Percentage of conversations to sample for evaluation, from 0.00 to 100.00. When 0 or unset, percentage sampling is not used and max_number_evaluations applies.
 - `time_interval` (Block List, Max: 1) (see [below for nested schema](#nestedblock--media_policies--email_policy--actions--assign_metered_assignment_by_agent--time_interval))
 - `time_zone` (String)
+
+<a id="nestedblock--media_policies--email_policy--actions--assign_metered_assignment_by_agent--agent_connected_time_criteria"></a>
+### Nested Schema for `media_policies.email_policy.actions.assign_metered_assignment_by_agent.agent_connected_time_criteria`
+
+Optional:
+
+- `duration_mode` (String)
+- `duration_operator` (String)
+- `duration_range` (String)
+- `duration_target` (String)
+
 
 <a id="nestedblock--media_policies--email_policy--actions--assign_metered_assignment_by_agent--time_interval"></a>
 ### Nested Schema for `media_policies.email_policy.actions.assign_metered_assignment_by_agent.time_interval`
@@ -1113,11 +1169,25 @@ Optional:
 
 Optional:
 
+- `agent_connected_time_criteria` (Block List, Max: 1) Only create evaluations for conversations whose agent connected time matches this duration condition. (see [below for nested schema](#nestedblock--media_policies--message_policy--actions--assign_metered_assignment_by_agent--agent_connected_time_criteria))
 - `evaluation_form_id` (String)
 - `evaluator_ids` (List of String)
 - `max_number_evaluations` (Number)
+- `minimum` (Number) Minimum number of evaluations to create when percentage sampling is used.
+- `percentage` (Number) Percentage of conversations to sample for evaluation, from 0.00 to 100.00. When 0 or unset, percentage sampling is not used and max_number_evaluations applies.
 - `time_interval` (Block List, Max: 1) (see [below for nested schema](#nestedblock--media_policies--message_policy--actions--assign_metered_assignment_by_agent--time_interval))
 - `time_zone` (String)
+
+<a id="nestedblock--media_policies--message_policy--actions--assign_metered_assignment_by_agent--agent_connected_time_criteria"></a>
+### Nested Schema for `media_policies.message_policy.actions.assign_metered_assignment_by_agent.agent_connected_time_criteria`
+
+Optional:
+
+- `duration_mode` (String)
+- `duration_operator` (String)
+- `duration_range` (String)
+- `duration_target` (String)
+
 
 <a id="nestedblock--media_policies--message_policy--actions--assign_metered_assignment_by_agent--time_interval"></a>
 ### Nested Schema for `media_policies.message_policy.actions.assign_metered_assignment_by_agent.time_interval`
