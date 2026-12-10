@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/http"
 	"regexp"
 	"strings"
 	"sync"
@@ -138,16 +139,99 @@ func OmitUnresolvedGuidFromConfigMap(configMap map[string]interface{}, attribute
 	}
 }
 
-// RemoveUnresolvedScriptGuidsResolver removes default_script_ids entries that could not be resolved
-// to an exported genesyscloud_script resource (e.g. built-in or unpublished scripts that 404).
+// isDefaultScriptId reports whether the GUID is one of the three built-in default scripts that
+// ship with every org (Inbound/Outbound/Callback). These are platform-owned and are intentionally
+// not exported as genesyscloud_script resources, so a reference to one can never be resolved.
+// Declared here (rather than reused from genesyscloud/scripts) because scripts imports this package,
+// so importing it back would create a cycle; the IDs are stable constants.
+func isDefaultScriptId(id string) bool {
+	return id == constants.DefaultCallbackScriptID ||
+		id == constants.DefaultOutboundScriptID ||
+		id == constants.DefaultInboundScriptID
+}
+
+// ScriptPublishedCache remembers, for one export run, whether a script GUID is a published script,
+// so the default_script_ids resolver does not GET the same script once per queue when many queues
+// share it. Only definitive answers are stored (200 = published, 404 = not published); a transient
+// error is never stored, so the next lookup retries it.
 //
-// Skipped when MRMO is driving the export. "Resolved" here means converted into a "${...}"
-// Terraform reference, which only happens on the standard file-export path. MRMO never does that
-// substitution -- it exports the raw GUID and resolves source-to-target IDs separately, on apply,
-// via its own archetype/replica mapping (see genesyscloud/mrmo). Every script GUID would therefore
-// look "unresolved" to this function under MRMO, stripping default_script_ids from every
-// MRMO-replicated queue instead of only the built-in/unpublished scripts this was written to catch.
-func RemoveUnresolvedScriptGuidsResolver(configMap map[string]interface{}, exporters map[string]*ResourceExporter, resourceLabel string) error {
+// The owning exporter must call Reset when an export run starts listing its resources (see
+// RoutingQueueExporter), so answers from an earlier export in the same provider process are not reused.
+type ScriptPublishedCache struct {
+	mu        sync.Mutex
+	published map[string]bool
+}
+
+// NewScriptPublishedCache returns an empty cache.
+func NewScriptPublishedCache() *ScriptPublishedCache {
+	return &ScriptPublishedCache{published: make(map[string]bool)}
+}
+
+// Reset forgets every cached answer.
+func (c *ScriptPublishedCache) Reset() {
+	c.mu.Lock()
+	c.published = make(map[string]bool)
+	c.mu.Unlock()
+}
+
+func (c *ScriptPublishedCache) get(id string) (published bool, found bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	published, found = c.published[id]
+	return published, found
+}
+
+func (c *ScriptPublishedCache) set(id string, published bool) {
+	c.mu.Lock()
+	c.published[id] = published
+	c.mu.Unlock()
+}
+
+// isGenuinePublishedScript returns true when GET /api/v2/scripts/published/{id} succeeds, i.e. the
+// script exists and is published (the same class of script the script exporter emits), and false on a
+// 404 (deleted or unpublished). On any other error (auth, rate limit, 5xx, network) it returns true
+// without caching: never drop a script assignment because of a failed lookup, and retry it next time.
+func isGenuinePublishedScript(id string, sdkConfig *platformclientv2.Configuration, cache *ScriptPublishedCache) bool {
+	if published, found := cache.get(id); found {
+		return published
+	}
+
+	api := platformclientv2.NewScriptsApiWithConfig(sdkConfig)
+	_, resp, err := api.GetScriptsPublishedScriptId(id, "")
+	if err == nil {
+		cache.set(id, true)
+		return true
+	}
+	if resp != nil && resp.StatusCode == http.StatusNotFound {
+		cache.set(id, false)
+		return false
+	}
+	log.Printf("could not determine if script %s is published (keeping it): %v", id, err)
+	return true
+}
+
+// RemoveUnresolvedScriptGuidsResolver returns the default_script_ids resolver, using cache to avoid
+// looking up the same script more than once per export run.
+func RemoveUnresolvedScriptGuidsResolver(cache *ScriptPublishedCache) func(map[string]interface{}, any, *platformclientv2.Configuration) error {
+	return func(configMap map[string]interface{}, _ any, sdkConfig *platformclientv2.Configuration) error {
+		return removeUnresolvedScriptGuids(configMap, sdkConfig, cache)
+	}
+}
+
+// removeUnresolvedScriptGuids cleans up default_script_ids on export so that
+// genuine, user-managed scripts are preserved while references that can never be reproduced are removed.
+//
+// For each entry whose value is still a raw GUID (i.e. was not rewritten to a ${genesyscloud_script...}
+// reference during reference resolution):
+//   - a built-in default script id (isDefaultScriptId) is removed -- it is platform-owned and not
+//     exportable as a genesyscloud_script (this is the case DEVTOOLING-1816 / #2603 targeted);
+//   - a deleted/unpublished script (GET /scripts/published/{id} returns 404) is removed;
+//   - a genuine published script is KEPT (as the raw GUID), so re-applying the exported config does
+//     not destroy the queue's script assignment (DEVTOOLING-1890 / #2639).
+//
+// Skipped when MRMO is driving the export: MRMO exports raw GUIDs and resolves source->target ids on
+// apply via its own mapping, so every script would otherwise look unresolved here and be stripped.
+func removeUnresolvedScriptGuids(configMap map[string]interface{}, sdkConfig *platformclientv2.Configuration, cache *ScriptPublishedCache) error {
 	if mrmo.IsActive() {
 		return nil
 	}
@@ -155,9 +239,26 @@ func RemoveUnresolvedScriptGuidsResolver(configMap map[string]interface{}, expor
 	if !ok {
 		return nil
 	}
-	for key := range innerMap {
-		OmitUnresolvedGuidFromConfigMap(innerMap, key)
+
+	for key, raw := range innerMap {
+		strVal, ok := raw.(string)
+		if !ok || strVal == "" {
+			continue
+		}
+		// Already resolved to a Terraform reference, or not a GUID at all -- leave untouched.
+		if strings.HasPrefix(strVal, "${") || !isValidGuid(strVal) {
+			continue
+		}
+		// Still a raw GUID. Keep it only if it is a genuine published script; otherwise drop it.
+		if isDefaultScriptId(strVal) {
+			delete(innerMap, key)
+			continue
+		}
+		if !isGenuinePublishedScript(strVal, sdkConfig, cache) {
+			delete(innerMap, key)
+		}
 	}
+
 	if len(innerMap) == 0 {
 		delete(configMap, "default_script_ids")
 	}

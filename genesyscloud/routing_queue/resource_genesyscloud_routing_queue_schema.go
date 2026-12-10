@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
@@ -1047,16 +1048,38 @@ func ResourceRoutingQueue() *schema.Resource {
 	}
 }
 
+// resetScriptCacheOnList wraps the queue listing functions so the default_script_ids script cache is
+// reset whenever an export run starts listing queues, by either function.
+func resetScriptCacheOnList(cache *resourceExporter.ScriptPublishedCache, getAll resourceExporter.GetAllResourcesFunc, getByIds resourceExporter.GetResourcesByIdsFunc) (resourceExporter.GetAllResourcesFunc, resourceExporter.GetResourcesByIdsFunc) {
+	wrappedGetAll := func(ctx context.Context) (resourceExporter.ResourceIDMetaMap, diag.Diagnostics) {
+		cache.Reset()
+		return getAll(ctx)
+	}
+	wrappedGetByIds := func(ctx context.Context, ids []string) (resourceExporter.ResourceIDMetaMap, diag.Diagnostics) {
+		cache.Reset()
+		return getByIds(ctx, ids)
+	}
+	return wrappedGetAll, wrappedGetByIds
+}
+
 func RoutingQueueExporter() *resourceExporter.ResourceExporter {
+	// RoutingQueueExporter runs once per provider process, so the script cache is reset whenever an
+	// export starts listing queues. This scopes the cached script lookups to one export run.
+	scriptCache := resourceExporter.NewScriptPublishedCache()
+	getAll := provider.GetAllWithPooledClient(getAllRoutingQueues)
+	getByIds := util.ExporterByIdsWithName(ResourceType,
+		func(c *platformclientv2.Configuration) func(context.Context, string) (*platformclientv2.Queue, *platformclientv2.APIResponse, error) {
+			return func(ctx context.Context, id string) (*platformclientv2.Queue, *platformclientv2.APIResponse, error) {
+				return GetRoutingQueueProxy(c).getRoutingQueueById(ctx, id, true)
+			}
+		},
+		func(q *platformclientv2.Queue) *string { return q.Name })
+
+	getAll, getByIds = resetScriptCacheOnList(scriptCache, getAll, getByIds)
+
 	return &resourceExporter.ResourceExporter{
-		GetResourcesFunc: provider.GetAllWithPooledClient(getAllRoutingQueues),
-		GetResourcesByIdsFunc: util.ExporterByIdsWithName(ResourceType,
-			func(c *platformclientv2.Configuration) func(context.Context, string) (*platformclientv2.Queue, *platformclientv2.APIResponse, error) {
-				return func(ctx context.Context, id string) (*platformclientv2.Queue, *platformclientv2.APIResponse, error) {
-					return GetRoutingQueueProxy(c).getRoutingQueueById(ctx, id, true)
-				}
-			},
-			func(q *platformclientv2.Queue) *string { return q.Name }),
+		GetResourcesFunc:      getAll,
+		GetResourcesByIdsFunc: getByIds,
 		RefAttrs: map[string]*resourceExporter.RefAttrSettings{
 			"division_id":                                                {RefType: authDivision.ResourceType},
 			"queue_flow_id":                                              {RefType: architectFlow.ResourceType},
@@ -1101,7 +1124,7 @@ func RoutingQueueExporter() *resourceExporter.ResourceExporter {
 			"bullseye_rings.member_groups.member_group_id":              {ResolveRefTypeFunc: resourceExporter.MemberGroupsResolver},
 			"conditional_group_routing_rules.groups.member_group_id":    {ResolveRefTypeFunc: resourceExporter.MemberGroupsResolver},
 			"conditional_group_activation.rules.groups.member_group_id": {ResolveRefTypeFunc: resourceExporter.MemberGroupsResolver},
-			"default_script_ids": {ResolverFunc: resourceExporter.RemoveUnresolvedScriptGuidsResolver},
+			"default_script_ids": {ResolverWithClientConfigFunc: resourceExporter.RemoveUnresolvedScriptGuidsResolver(scriptCache)},
 		},
 	}
 }
