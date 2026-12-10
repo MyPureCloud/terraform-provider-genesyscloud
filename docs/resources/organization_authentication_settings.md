@@ -39,6 +39,7 @@ The following OAuth scopes are required to use this resource:
 resource "genesyscloud_organization_authentication_settings" "example_authentication_settings" {
   multifactor_authentication_required = false
   universal_logout                    = false
+  sso_login_first                     = false
   domain_allowlist_enabled            = true
   domain_allowlist                    = ["example.com", "genesys.com"]
   ip_address_allowlist                = []
@@ -65,6 +66,7 @@ resource "genesyscloud_organization_authentication_settings" "example_authentica
 - `ip_address_allowlist` (List of String) The list of IP addresses that will be allowed to authenticate with Genesys Cloud. Warning: Changing these will result in only allowing specified ip Addresses to log in and will invalidate credentials with a different ip address
 - `multifactor_authentication_required` (Boolean) Indicates whether multi-factor authentication is required.
 - `password_requirements` (Block List, Max: 1) The password requirements for the organization. (see [below for nested schema](#nestedblock--password_requirements))
+- `sso_login_first` (Boolean) Indicates whether single sign-on is displayed before Genesys Cloud credentials on the login page. When omitted, the organization's current setting is left unchanged.
 - `timeout_settings` (Block List, Max: 1) the time out settings for the tokens (see [below for nested schema](#nestedblock--timeout_settings))
 - `universal_logout` (Boolean) Indicates whether universal logout is enabled for the organization. Defaults to `false`.
 

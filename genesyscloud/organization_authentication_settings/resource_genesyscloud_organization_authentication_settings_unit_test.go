@@ -10,7 +10,9 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
 	"github.com/stretchr/testify/assert"
 )
@@ -166,6 +168,66 @@ func buildOrgAuthSettingsDataMap(tMultifactorAuthRequired bool, tUniversalLogout
 		"timeout_settings":                    flattenTimeOutSettings(generateTimeOutSettings()),
 	}
 	return resourceDataMap
+}
+
+func TestUnitOrganizationAuthenticationSettingsSsoLoginFirstFromConfig(t *testing.T) {
+	tests := []struct {
+		name      string
+		rawConfig cty.Value
+		expected  *bool
+	}{
+		{name: "no configuration", rawConfig: cty.NilVal},
+		{name: "null configuration", rawConfig: cty.NullVal(cty.Object(map[string]cty.Type{"sso_login_first": cty.Bool}))},
+		{name: "attribute not in configuration", rawConfig: cty.ObjectVal(map[string]cty.Value{"universal_logout": cty.True})},
+		{name: "attribute omitted", rawConfig: cty.ObjectVal(map[string]cty.Value{"sso_login_first": cty.NullVal(cty.Bool)})},
+		{name: "attribute unknown", rawConfig: cty.ObjectVal(map[string]cty.Value{"sso_login_first": cty.UnknownVal(cty.Bool)})},
+		{name: "attribute true", rawConfig: cty.ObjectVal(map[string]cty.Value{"sso_login_first": cty.True}), expected: platformclientv2.Bool(true)},
+		{name: "attribute false", rawConfig: cty.ObjectVal(map[string]cty.Value{"sso_login_first": cty.False}), expected: platformclientv2.Bool(false)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.expected, ssoLoginFirstFromConfig(tt.rawConfig))
+		})
+	}
+}
+
+func TestUnitOrganizationAuthenticationSettingsRequestSendsConfiguredSsoLoginFirst(t *testing.T) {
+	d, err := schema.InternalMap(ResourceOrganizationAuthenticationSettings().Schema).Data(&terraform.InstanceState{
+		ID:         "Settings",
+		Attributes: map[string]string{"sso_login_first": "true"},
+		RawConfig:  cty.ObjectVal(map[string]cty.Value{"sso_login_first": cty.False}),
+	}, nil)
+	if err != nil {
+		t.Fatalf("failed to construct ResourceData: %v", err)
+	}
+
+	settings := getOrganizationAuthenticationSettingsFromResourceData(d)
+	if assert.NotNil(t, settings.SsoLoginFirst, "an explicit false must be sent, not left out") {
+		assert.False(t, *settings.SsoLoginFirst)
+	}
+}
+
+func TestUnitResourceOrganizationAuthenticationSettingsReadSsoLoginFirst(t *testing.T) {
+	testOrgAuthSettings := generateAuthSettingsData([]string{}, []string{})
+	testOrgAuthSettings.SsoLoginFirst = platformclientv2.Bool(true)
+
+	orgAuthProxy := &orgAuthSettingsProxy{}
+	orgAuthProxy.getOrgAuthSettingsAttr = func(ctx context.Context, o *orgAuthSettingsProxy) (*platformclientv2.Orgauthsettings, *platformclientv2.APIResponse, error) {
+		return &testOrgAuthSettings, &platformclientv2.APIResponse{StatusCode: http.StatusOK}, nil
+	}
+	orgAuthProxy.getTokensTimeOutSettingsAttr = func(ctx context.Context, p *orgAuthSettingsProxy) (*platformclientv2.Idletokentimeout, *platformclientv2.APIResponse, error) {
+		return generateTimeOutSettings(), &platformclientv2.APIResponse{StatusCode: http.StatusOK}, nil
+	}
+	internalProxy = orgAuthProxy
+	defer func() { internalProxy = nil }()
+
+	d := schema.TestResourceDataRaw(t, ResourceOrganizationAuthenticationSettings().Schema, map[string]interface{}{})
+	d.SetId(uuid.NewString())
+
+	diag := readOrganizationAuthenticationSettings(context.Background(), d, &provider.ProviderMeta{ClientConfig: &platformclientv2.Configuration{}})
+	assert.False(t, diag.HasError())
+	assert.Equal(t, true, d.Get("sso_login_first"))
 }
 
 func TestGetTimeOutSettingsFromResourceData(t *testing.T) {
