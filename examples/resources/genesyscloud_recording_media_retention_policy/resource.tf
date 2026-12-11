@@ -33,7 +33,7 @@ resource "genesyscloud_recording_media_retention_policy" "example_media_retentio
             duration_range  = "3600000/89999000" // start/end in milliseconds; this is what the UI sends for "Over 1 hour"
             duration_mode   = "Over"
           }
-          evaluation_form_id     = genesyscloud_quality_forms_evaluation.example_evaluation_form.id
+          evaluation_form_id = genesyscloud_quality_forms_evaluation.example_evaluation_form.id
           time_interval {
             months = 1
             weeks  = 1
