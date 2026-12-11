@@ -110,6 +110,7 @@ import (
 	obSequence "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/outbound_sequence"
 	obSettings "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/outbound_settings"
 	obwm "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/outbound_wrapupcode_mappings"
+	processAutomationScheduledTrigger "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/process_automation_scheduled_trigger"
 	pat "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/process_automation_trigger"
 	qualityFormsEvaluation "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/quality_forms_evaluation"
 	qualityFormsSurvey "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/quality_forms_survey"
@@ -308,6 +309,7 @@ func registerResources() {
 	flowOutcome.SetRegistrar(regInstance)                                  //Registering flow outcome
 	station.SetRegistrar(regInstance)                                      //Registering station
 	pat.SetRegistrar(regInstance)                                          //Registering process automation triggers
+	processAutomationScheduledTrigger.SetRegistrar(regInstance)            //Registering process automation scheduled triggers
 	obs.SetRegistrar(regInstance)                                          //Resistering outbound ruleset
 	obMessagingCampaign.SetRegistrar(regInstance)                          //Registering outbound messaging campaign
 	obwm.SetRegistrar(regInstance)                                         //Registering outbound wrapup code mappings
