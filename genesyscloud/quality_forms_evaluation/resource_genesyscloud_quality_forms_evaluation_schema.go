@@ -281,7 +281,8 @@ var (
 		Schema: map[string]*schema.Schema{
 			"id": {
 				Type:        schema.TypeString,
-				Description: "The ID for the answer option.",
+				Description: "The ID for the answer option. If not set, the ID is assigned by the platform.",
+				Optional:    true,
 				Computed:    true,
 			},
 			"context_id": {
