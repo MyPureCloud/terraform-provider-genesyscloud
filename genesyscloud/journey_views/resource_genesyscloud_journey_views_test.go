@@ -31,6 +31,7 @@ func TestAccResourceJourneyViewsBasic(t *testing.T) {
 		predicatesDimension         = "mediaType"
 		predicatesValues            = "VOICE"
 		predicatesOperator          = "Matches"
+		predicatesArrayOperator     = "MatchAny"
 		predicatesNoValue           = false
 		numberPredicatesDimension   = "wrapupDurationMs"
 		numberPredicatesOperator    = "Matches"
@@ -76,7 +77,7 @@ func TestAccResourceJourneyViewsBasic(t *testing.T) {
 							generateAttributes(attributeType, attributeId, attributeSource),
 							generateElementDisplayAttributes(elementDisplayAttributesX, elementDisplayAttributesY, elementDisplayAttributesCol),
 							generateFilter(filterType,
-								generatePredicates(predicatesDimension, predicatesValues, predicatesOperator, predicatesNoValue),
+								generatePredicates(predicatesDimension, predicatesValues, predicatesOperator, predicatesArrayOperator, predicatesNoValue),
 								generateNumberPredicates(numberPredicatesDimension, numberPredicatesRange, numberPredicatesOperator, numberPredicatesNoValue)),
 							generateFollowedBy(element2Id)),
 						generateElements(
@@ -85,7 +86,7 @@ func TestAccResourceJourneyViewsBasic(t *testing.T) {
 							generateAttributes(attribute2Type, attribute2Id, attributeSource),
 							"",
 							generateFilter(filterType,
-								"", //	generatePredicates(predicatesDimension, predicatesValues, predicatesOperator, predicatesNoValue),
+								"", //	generatePredicates(predicatesDimension, predicatesValues, predicatesOperator, predicatesArrayOperator, predicatesNoValue),
 								generateNumberPredicates(numberPredicatesDimension2, numberPredicatesRange2, numberPredicatesOperator, numberPredicatesNoValue)),
 							""),
 					}),
@@ -122,6 +123,7 @@ func TestAccResourceJourneyViewsBasic(t *testing.T) {
 					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.predicates.0.values.#", "1"),
 					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.predicates.0.values.0", predicatesValues),
 					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.predicates.0.operator", predicatesOperator),
+					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.predicates.0.array_operator", predicatesArrayOperator),
 					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.predicates.0.no_value", fmt.Sprintf("%t", predicatesNoValue)),
 					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.number_predicates.#", "1"),
 					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.number_predicates.0.dimension", numberPredicatesDimension),
@@ -185,7 +187,7 @@ func TestAccResourceJourneyViewsBasic(t *testing.T) {
 							generateAttributes(attributeType, attributeId, attributeSource),
 							generateElementDisplayAttributes(elementDisplayAttributesX, elementDisplayAttributesY, elementDisplayAttributesCol),
 							generateFilter(filterType,
-								generatePredicates(predicatesDimension, predicatesValues, predicatesOperator, predicatesNoValue),
+								generatePredicates(predicatesDimension, predicatesValues, predicatesOperator, predicatesArrayOperator, predicatesNoValue),
 								generateNumberPredicates(numberPredicatesDimension, numberPredicatesRange, numberPredicatesOperator, numberPredicatesNoValue)),
 							generateFollowedBy(element2Id)),
 						generateElements(
@@ -194,7 +196,7 @@ func TestAccResourceJourneyViewsBasic(t *testing.T) {
 							generateAttributes(attribute2Type, attribute2Id, attributeSource),
 							"",
 							generateFilter(filterType,
-								"", //	generatePredicates(predicatesDimension, predicatesValues, predicatesOperator, predicatesNoValue),
+								"", //	generatePredicates(predicatesDimension, predicatesValues, predicatesOperator, predicatesArrayOperator, predicatesNoValue),
 								generateNumberPredicates(numberPredicatesDimension2, numberPredicatesRange2, numberPredicatesOperator, numberPredicatesNoValue)),
 							""),
 					}),
@@ -224,6 +226,7 @@ func TestAccResourceJourneyViewsBasic(t *testing.T) {
 					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.predicates.0.values.#", "1"),
 					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.predicates.0.values.0", predicatesValues),
 					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.predicates.0.operator", predicatesOperator),
+					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.predicates.0.array_operator", predicatesArrayOperator),
 					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.predicates.0.no_value", fmt.Sprintf("%t", predicatesNoValue)),
 					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.number_predicates.#", "1"),
 					resource.TestCheckResourceAttr("genesyscloud_journey_views."+journeyResourceLabel, "elements.0.filter.0.number_predicates.0.dimension", numberPredicatesDimension),
@@ -351,18 +354,17 @@ func generateFollowedBy(id string) string {
         `, id)
 }
 
-func generatePredicates(dimension string, values string, operator string, noValue bool) string {
+func generatePredicates(dimension string, values string, operator string, arrayOperator string, noValue bool) string {
 	return fmt.Sprintf(`
             predicates  {
-                dimension = "%s"
-                values    = ["%s"]
-                operator  = "%s"
-                no_value  = %v
+                dimension      = "%s"
+                values         = ["%s"]
+                operator       = "%s"
+                array_operator = "%s"
+                no_value       = %v
             }
-            `, dimension, values, operator, noValue)
+            `, dimension, values, operator, arrayOperator, noValue)
 }
-
-//Nicolas
 
 func generateRange(properties []string) string {
 	var result strings.Builder
