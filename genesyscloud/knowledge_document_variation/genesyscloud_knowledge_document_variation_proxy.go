@@ -1,7 +1,9 @@
 package knowledge_document_variation
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -145,15 +147,29 @@ func getLatestPublishedOrDraftVariationFn(ctx context.Context, p *variationReque
 		return nil, resp, err
 	}
 
-	draftVariation, resp, err := p.getVariationRequestByIdAndState(ctx, ids, "Draft")
-	if err != nil {
-		return nil, resp, err
+	draftVariation, draftResp, draftErr := p.getVariationRequestByIdAndState(ctx, ids, "Draft")
+	if draftErr != nil {
+		// A published variation with no draft copy is valid, so return the published one.
+		if publishedVariation != nil && util.IsStatus404(draftResp) {
+			return publishedVariation, draftResp, nil
+		}
+		return nil, draftResp, draftErr
 	}
+	resp = draftResp
 
 	if publishedVariation == nil {
 		return draftVariation, resp, nil
 	}
 
+	// Publishing leaves a draft copy behind. If the draft has the same content as the published
+	// variation there are no unpublished edits, so the published one is the truth. Deciding by
+	// DateModified here is a race (timestamps can tie or the draft can be slightly later) and makes
+	// the exporter write published=false for a variation that is published.
+	if variationContentEqual(publishedVariation, draftVariation) {
+		return publishedVariation, resp, nil
+	}
+
+	// The draft has real unpublished edits, so return whichever was modified most recently.
 	if publishedVariation.DateModified == nil || draftVariation.DateModified == nil {
 		log.Println("getLatestPublishedOrDraftVariation: cannot determine which variation was modified more recently. Returning published.")
 		return publishedVariation, resp, nil
@@ -162,6 +178,29 @@ func getLatestPublishedOrDraftVariationFn(ctx context.Context, p *variationReque
 		return publishedVariation, resp, nil
 	}
 	return draftVariation, resp, nil
+}
+
+// variationContentEqual reports whether two variations have the same user-facing content.
+// Ids, dates, document references and the document version are ignored.
+func variationContentEqual(a, b *platformclientv2.Documentvariationresponse) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	type content struct {
+		Name     *string
+		Priority *int
+		Contexts *[]platformclientv2.Documentvariationcontext
+		Body     *platformclientv2.Documentbody
+	}
+	aJSON, err := json.Marshal(content{a.Name, a.Priority, a.Contexts, a.Body})
+	if err != nil {
+		return false
+	}
+	bJSON, err := json.Marshal(content{b.Name, b.Priority, b.Contexts, b.Body})
+	if err != nil {
+		return false
+	}
+	return bytes.Equal(aJSON, bJSON)
 }
 
 // createVariationFn is an implementation function for creating a Genesys Cloud variation request
@@ -223,10 +262,26 @@ func getVariationRequestByIdFn(ctx context.Context, p *variationRequestProxy, do
 	ctx = provider.EnsureResourceContext(ctx, ResourceType)
 
 	variation := rc.GetCacheItem(p.variationCache, documentVariationId)
-	if variation != nil {
+	if variation != nil && cachedVariationMatchesState(variation, documentState) {
 		return variation, nil, nil
 	}
 	return p.knowledgeApi.GetKnowledgeKnowledgebaseDocumentVariation(documentVariationId, documentId, knowledgeBaseId, documentState, expand)
+}
+
+// cachedVariationMatchesState reports whether a cached variation can answer a request for the given state.
+// The cache is keyed by variation id only, so it holds whichever state was listed first. A published
+// variation carries a document version and a draft does not. Without this check a Published request and a
+// Draft request for the same id both return the same cached object.
+func cachedVariationMatchesState(variation *platformclientv2.Documentvariationresponse, documentState string) bool {
+	hasVersion := variation.DocumentVersion != nil && variation.DocumentVersion.Id != nil && *variation.DocumentVersion.Id != ""
+	switch documentState {
+	case "Published":
+		return hasVersion
+	case "Draft":
+		return !hasVersion
+	default:
+		return true
+	}
 }
 
 // getVariationRequestIdByNameFn is an implementation of the function to get a Genesys Cloud variation request by name
