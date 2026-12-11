@@ -180,6 +180,9 @@ func BuildSdkAnswerOptions(answerOptions []interface{}) *[]platformclientv2.Answ
 		sdkAnswerOption := platformclientv2.Answeroption{
 			Value: &answerValue,
 		}
+		if answerId, ok := answerOptionsMap["id"].(string); ok && answerId != "" {
+			sdkAnswerOption.Id = &answerId
+		}
 
 		// Handle text field (optional for built-in types)
 		if answerText, ok := answerOptionsMap["text"].(string); ok && answerText != "" {
