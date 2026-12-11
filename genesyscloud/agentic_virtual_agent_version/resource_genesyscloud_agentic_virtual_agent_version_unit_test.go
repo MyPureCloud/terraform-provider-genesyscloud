@@ -779,3 +779,73 @@ func TestUnitHasContextualComfortStatement(t *testing.T) {
 		t.Error("expected a ComfortStatement built-in on any tool to report true")
 	}
 }
+
+// An empty block such as `guardrails {}` reaches the build code as a list holding a nil element.
+func TestUnitBuildDefinitionFromResourceDataEmptyBlocks(t *testing.T) {
+	d := schema.TestResourceDataRaw(t, ResourceAgenticVirtualAgentVersion().Schema, map[string]interface{}{
+		"agent_id": "agent-id",
+		"definition": []interface{}{
+			map[string]interface{}{
+				"role":         "role",
+				"instructions": []interface{}{"do things"},
+				"guardrails":   []interface{}{map[string]interface{}{}},
+				"settings": []interface{}{
+					map[string]interface{}{
+						"comfort_statement":         []interface{}{map[string]interface{}{}},
+						"dynamic_turn_instructions": []interface{}{map[string]interface{}{}},
+					},
+				},
+			},
+		},
+	})
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("buildDefinitionFromResourceData panicked on empty blocks: %v", r)
+		}
+	}()
+	definition := buildDefinitionFromResourceData(d)
+	if definition == nil {
+		t.Fatal("expected a definition")
+	}
+	if definition.Guardrails == nil {
+		t.Fatal("expected an empty guardrails object for an empty guardrails block")
+	}
+	if len(definition.Guardrails.Custom) != 0 {
+		t.Fatalf("expected no custom guardrails, got %d", len(definition.Guardrails.Custom))
+	}
+}
+
+func TestUnitExpandSettingsNilBlockElements(t *testing.T) {
+	settings := expandSettings(map[string]interface{}{
+		"comfort_statement":         []interface{}{nil},
+		"dynamic_turn_instructions": []interface{}{nil},
+	})
+	if settings.ComfortStatement != nil {
+		t.Fatalf("expected comfort statement to stay unset for an empty block, got %+v", settings.ComfortStatement)
+	}
+	if settings.DynamicTurnInstructions == nil {
+		t.Fatal("expected an empty dynamic turn instructions object for an empty block")
+	}
+	if len(settings.DynamicTurnInstructions.RepetitionChecks) != 0 {
+		t.Fatalf("expected no repetition checks, got %d", len(settings.DynamicTurnInstructions.RepetitionChecks))
+	}
+}
+
+// The empty objects must serialize as {} so the API stores the block.
+func TestUnitEmptyGuardrailsSerializesAsEmptyObject(t *testing.T) {
+	body, err := json.Marshal(&AgenticVirtualAgentVersionDefinition{
+		Guardrails: &AgenticVirtualAgentGuardrails{},
+		Settings: &AgenticVirtualAgentVersionSettings{
+			DynamicTurnInstructions: &AgenticVirtualAgentDynamicTurnInstructions{},
+		},
+	})
+	if err != nil {
+		t.Fatalf("failed to marshal definition: %v", err)
+	}
+	if !strings.Contains(string(body), `"guardrails":{}`) {
+		t.Fatalf("expected guardrails to serialize as {}, got %s", body)
+	}
+	if !strings.Contains(string(body), `"dynamicTurnInstructions":{}`) {
+		t.Fatalf("expected dynamicTurnInstructions to serialize as {}, got %s", body)
+	}
+}
