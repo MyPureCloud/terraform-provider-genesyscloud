@@ -299,9 +299,10 @@ var (
 				Required: true,
 			},
 			"built_in_type": {
-				Description: "The built-in type of this answer option. Only used for Multiple Select answer options. Valid values: Selected, Unselected.",
-				Type:        schema.TypeString,
-				Optional:    true,
+				Description:  "The built-in type of this answer option. Only used for Multiple Select answer options. Valid values: Selected, Unselected.",
+				Type:         schema.TypeString,
+				Optional:     true,
+				ValidateFunc: validation.StringInSlice([]string{"Selected", "Unselected"}, false),
 			},
 			"assistance_conditions": {
 				Description: "List of assistance conditions which are combined together with a logical AND operator.",
@@ -441,7 +442,6 @@ var (
 			"id": {
 				Description: "The globally unique identifier for the AI scoring settings object.",
 				Type:        schema.TypeString,
-				Optional:    true,
 				Computed:    true,
 			},
 			"question_group_settings": {
@@ -470,6 +470,7 @@ type EvaluationFormStruct struct {
 	Name               string
 	Published          bool
 	Dialect            string
+	EvaluationFormType string
 	DivisionId         string // HCL reference expression, e.g. genesyscloud_auth_division.label.id
 	QuestionGroups     []EvaluationFormQuestionGroupStruct
 	EvaluationSettings *EvaluationSettingsStruct
@@ -610,6 +611,13 @@ func ResourceEvaluationForm() *schema.Resource {
 				Description: "Date time is represented as an ISO-8601 string. For example: yyyy-MM-ddTHH:mm:ss[.mmm]Z",
 				Type:        schema.TypeString,
 				Computed:    true,
+			},
+			"evaluation_form_type": {
+				Description:  "The type of the evaluation form. Valid values: Traditional, Automated. Automated forms cannot have disputes_enabled or revisions_enabled set to true in evaluation_settings.",
+				Type:         schema.TypeString,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.StringInSlice([]string{"Traditional", "Automated"}, false),
 			},
 			"division_id": {
 				Description: "The ID of the division to which this evaluation form belongs. If not set, the form is created in the home division.",

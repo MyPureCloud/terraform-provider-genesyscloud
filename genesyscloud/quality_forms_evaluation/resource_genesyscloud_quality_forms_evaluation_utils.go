@@ -10,7 +10,7 @@ import (
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util/resourcedata"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v205/platformclientv2"
 )
 
 func buildSdkQuestionGroups(d *schema.ResourceData) *[]platformclientv2.Evaluationquestiongroup {
@@ -374,10 +374,6 @@ func buildSdkAiScoring(aiScoring []interface{}) *platformclientv2.Aiscoringsetti
 	}
 
 	sdkAiScoring := &platformclientv2.Aiscoringsettings{}
-
-	if id, ok := aiScoringMap["id"].(string); ok && id != "" {
-		sdkAiScoring.Id = &id
-	}
 
 	if groupSettings, ok := aiScoringMap["question_group_settings"].([]interface{}); ok && len(groupSettings) > 0 {
 		sdkAiScoring.QuestionGroupSettings = buildSdkAiScoringQuestionGroupSettings(groupSettings)
@@ -789,11 +785,13 @@ func GenerateEvaluationFormResource(resourceLabel string, evaluationForm *Evalua
 		%s
 		%s
 		%s
+		%s
 	}
 	`, ResourceType, resourceLabel,
 		evaluationForm.Name,
 		strconv.FormatBool(evaluationForm.Published),
 		generateFormDialect(evaluationForm.Dialect),
+		generateFormEvaluationFormType(evaluationForm.EvaluationFormType),
 		generateFormDivisionId(evaluationForm.DivisionId),
 		GenerateEvaluationFormQuestionGroups(&evaluationForm.QuestionGroups),
 		generateEvaluationSettings(evaluationForm.EvaluationSettings),
@@ -806,6 +804,13 @@ func generateFormDependsOn(dependsOn []string) string {
 		return ""
 	}
 	return fmt.Sprintf("depends_on = [%s]", strings.Join(dependsOn, ", "))
+}
+
+func generateFormEvaluationFormType(evaluationFormType string) string {
+	if evaluationFormType == "" {
+		return ""
+	}
+	return fmt.Sprintf(`evaluation_form_type = "%s"`, evaluationFormType)
 }
 
 func generateFormDivisionId(divisionId string) string {
