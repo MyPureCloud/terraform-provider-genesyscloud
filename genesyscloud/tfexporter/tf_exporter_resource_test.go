@@ -100,6 +100,7 @@ import (
 	routingUtilization "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/routing_utilization"
 	routingUtilizationLabel "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/routing_utilization_label"
 	routingWrapupcode "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/routing_wrapupcode"
+	screenMonitoringSettings "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/screen_monitoring_settings"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/scripts"
 	sttTopic "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/speechandtextanalytics_topic"
 	workbin "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/task_management_workbin"
@@ -289,6 +290,7 @@ func (r *registerTestInstance) registerTestResources() {
 	providerResources[analyticsDataretentionSettings.ResourceType] = analyticsDataretentionSettings.ResourceAnalyticsDataretentionSettings()
 	providerResources[authorizationRolesSettings.ResourceType] = authorizationRolesSettings.ResourceAuthorizationRolesSettings()
 	providerResources[qualityMiner.ResourceType] = qualityMiner.ResourceQualityMiner()
+	providerResources[screenMonitoringSettings.ResourceType] = screenMonitoringSettings.ResourceScreenMonitoringSettings()
 
 	providerResources[ResourceType] = ResourceTfExport()
 }
@@ -426,6 +428,7 @@ func (r *registerTestInstance) registerTestExporters() {
 	RegisterExporter(analyticsDataretentionSettings.ResourceType, analyticsDataretentionSettings.AnalyticsDataretentionSettingsExporter())
 	RegisterExporter(authorizationRolesSettings.ResourceType, authorizationRolesSettings.AuthorizationRolesSettingsExporter())
 	RegisterExporter(qualityMiner.ResourceType, qualityMiner.QualityMinerExporter())
+	RegisterExporter(screenMonitoringSettings.ResourceType, screenMonitoringSettings.ScreenMonitoringSettingsExporter())
 
 	resourceExporter.SetRegisterExporter(resourceExporters)
 }
