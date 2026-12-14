@@ -280,6 +280,7 @@ func TestAccResourceWebDeploymentsConfigurationComplex(t *testing.T) {
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.file_upload.0.mode.1.file_types.0", "image/jpeg"),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.file_upload.0.mode.1.max_file_size_kb", "123"),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.session_persistence_type", "AcrossSubdomains"),
+					resource.TestCheckResourceAttr(resourcePath, "messenger.0.rich_survey_enabled", util.TrueValue),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.apps.#", "1"),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.apps.0.conversations.#", "1"),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.apps.0.conversations.0.enabled", util.TrueValue),
@@ -435,6 +436,7 @@ func TestAccResourceWebDeploymentsConfigurationComplex(t *testing.T) {
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.file_upload.0.mode.1.file_types.0", "image/jpeg"),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.file_upload.0.mode.1.max_file_size_kb", "123"),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.session_persistence_type", "AcrossSubdomains"),
+					resource.TestCheckResourceAttr(resourcePath, "messenger.0.rich_survey_enabled", util.TrueValue),
 					resource.TestCheckResourceAttr(resourcePath, "cobrowse.#", "1"),
 					resource.TestCheckResourceAttr(resourcePath, "cobrowse.0.enabled", util.FalseValue),
 					resource.TestCheckResourceAttr(resourcePath, "cobrowse.0.allow_agent_control", util.FalseValue),
@@ -1147,6 +1149,7 @@ func complexConfigurationResource(name, description, kbId string, nestedBlocks .
 				}
 			}
 			session_persistence_type = "AcrossSubdomains"
+			rich_survey_enabled = true
 			apps {
 				conversations {
 					enabled = true
@@ -1792,6 +1795,94 @@ func TestAccResourceWebDeploymentsConfigurationVideoRecordingInvalid(t *testing.
 			},
 		},
 	})
+}
+
+func TestAccResourceWebDeploymentsConfigurationRichSurvey(t *testing.T) {
+	t.Parallel()
+	var (
+		resourceLabel     = "webdeploy-rich-survey-test"
+		resourcePath      = ResourceType + "." + resourceLabel
+		configName        = "tf-rich-survey-config-" + uuid.NewString()
+		configDescription = "Test Configuration with rich survey"
+		languages         = []string{"en-us"}
+		defaultLang       = "en-us"
+	)
+
+	cleanupWebDeploymentsConfiguration(t, "tf-rich-survey-config-")
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { util.TestAccPreCheck(t) },
+		ProviderFactories: provider.GetProviderFactories(providerResources, providerDataSources),
+		Steps: []resource.TestStep{
+			// Create without rich_survey_enabled (backward compatible)
+			{
+				Config: generateConfigurationResource(
+					resourceLabel,
+					configName,
+					configDescription,
+					languages,
+					defaultLang,
+					generateRichSurveyMessengerSettings(""),
+				),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourcePath, "name", configName),
+					resource.TestCheckResourceAttr(resourcePath, "messenger.#", "1"),
+					resource.TestCheckResourceAttr(resourcePath, "messenger.0.enabled", util.TrueValue),
+					// An unset nested bool is sent as false, so the API should return false
+					resource.TestCheckResourceAttr(resourcePath, "messenger.0.rich_survey_enabled", util.FalseValue),
+				),
+			},
+			// Explicitly disable rich surveys
+			{
+				Config: generateConfigurationResource(
+					resourceLabel,
+					configName,
+					configDescription,
+					languages,
+					defaultLang,
+					generateRichSurveyMessengerSettings(util.FalseValue),
+				),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourcePath, "messenger.0.rich_survey_enabled", util.FalseValue),
+				),
+			},
+			// Update to enable rich surveys
+			{
+				Config: generateConfigurationResource(
+					resourceLabel,
+					configName,
+					configDescription,
+					languages,
+					defaultLang,
+					generateRichSurveyMessengerSettings(util.TrueValue),
+				),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourcePath, "messenger.0.rich_survey_enabled", util.TrueValue),
+				),
+			},
+			{
+				ResourceName:            resourcePath,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"status"},
+			},
+		},
+		CheckDestroy: verifyConfigurationDestroyed,
+	})
+}
+
+// generateRichSurveyMessengerSettings renders a messenger block. An empty richSurveyEnabled omits the attribute.
+func generateRichSurveyMessengerSettings(richSurveyEnabled string) string {
+	richSurveyAttr := ""
+	if richSurveyEnabled != "" {
+		richSurveyAttr = "rich_survey_enabled = " + richSurveyEnabled
+	}
+	return fmt.Sprintf(`
+	messenger {
+		enabled = true
+		%s
+	}
+`, richSurveyAttr)
 }
 
 func generateVideoRecordingConsentLabels(language, disclaimer, acceptance string) string {

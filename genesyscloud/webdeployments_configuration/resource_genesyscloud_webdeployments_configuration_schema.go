@@ -232,6 +232,12 @@ var (
 				Computed:     true,
 				ValidateFunc: validation.StringInSlice([]string{"AcrossSubdomains", "DomainOrSubdomainOnly"}, false),
 			},
+			"rich_survey_enabled": {
+				Description: "Whether or not rich in-app surveys are enabled for messenger",
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Computed:    true,
+			},
 			"apps": {
 				Description: "The apps embedded in the messenger",
 				Type:        schema.TypeList,
