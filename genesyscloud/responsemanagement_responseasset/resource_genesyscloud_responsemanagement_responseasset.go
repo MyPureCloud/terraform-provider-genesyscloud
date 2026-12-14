@@ -64,7 +64,16 @@ func createRespManagementRespAsset(ctx context.Context, d *schema.ResourceData, 
 		return append(diags, util.BuildAPIDiagnosticError(ResourceType, fmt.Sprintf("failed to upload response asset: %s | error: %s", fileName, err), resp)...)
 	}
 
+	// Set the ID before waiting so an upload that is still processing when we time out is tracked (tainted)
+	// and cleaned up on the next apply instead of being orphaned.
 	d.SetId(*postResponseData.Id)
+
+	if isRejected, diagErr := waitForResponseAssetUpload(ctx, proxy, *postResponseData.Id, uploadStatusTimeout); diagErr != nil {
+		if isRejected {
+			d.SetId("")
+		}
+		return append(diags, diagErr...)
+	}
 
 	fileHash, err := files.HashFileContent(ctx, fileName, S3Enabled)
 	if err != nil {

@@ -36,6 +36,7 @@ type updateRespManagementRespAssetFunc func(ctx context.Context, p *responsemana
 type getRespManagementRespAssetByIdFunc func(ctx context.Context, p *responsemanagementResponseassetProxy, id string) (*platformclientv2.Responseasset, *platformclientv2.APIResponse, error)
 type getRespManagementRespAssetByNameFunc func(ctx context.Context, p *responsemanagementResponseassetProxy, name string) (string, bool, *platformclientv2.APIResponse, error)
 type deleteRespManagementRespAssetFunc func(ctx context.Context, p *responsemanagementResponseassetProxy, id string) (response *platformclientv2.APIResponse, err error)
+type getRespManagementRespAssetStatusFunc func(ctx context.Context, p *responsemanagementResponseassetProxy, id string) (*platformclientv2.Responseassetstatus, *platformclientv2.APIResponse, error)
 
 // responsemanagementResponseassetProxy contains all of the methods that call genesys cloud APIs.
 type responsemanagementResponseassetProxy struct {
@@ -47,6 +48,7 @@ type responsemanagementResponseassetProxy struct {
 	getRespManagementRespAssetByIdAttr   getRespManagementRespAssetByIdFunc
 	getRespManagementRespAssetByNameAttr getRespManagementRespAssetByNameFunc
 	deleteRespManagementRespAssetAttr    deleteRespManagementRespAssetFunc
+	getRespManagementRespAssetStatusAttr getRespManagementRespAssetStatusFunc
 	assetCache                           rc.CacheInterface[platformclientv2.Responseasset]
 }
 
@@ -63,6 +65,7 @@ func newRespManagementRespAssetProxy(clientConfig *platformclientv2.Configuratio
 		getRespManagementRespAssetByIdAttr:   getRespManagementRespAssetByIdFn,
 		getRespManagementRespAssetByNameAttr: getRespManagementRespAssetByNameFn,
 		deleteRespManagementRespAssetAttr:    deleteRespManagementRespAssetFn,
+		getRespManagementRespAssetStatusAttr: getRespManagementRespAssetStatusFn,
 		assetCache:                           assetCache,
 	}
 }
@@ -98,6 +101,11 @@ func (p *responsemanagementResponseassetProxy) getRespManagementRespAssetByName(
 // deleteRespManagementRespAsset deletes a Genesys Cloud responsemanagement responseasset by Id
 func (p *responsemanagementResponseassetProxy) deleteRespManagementRespAsset(ctx context.Context, id string) (response *platformclientv2.APIResponse, err error) {
 	return p.deleteRespManagementRespAssetAttr(ctx, p, id)
+}
+
+// getRespManagementRespAssetStatus returns the upload/processing status of a response asset
+func (p *responsemanagementResponseassetProxy) getRespManagementRespAssetStatus(ctx context.Context, id string) (*platformclientv2.Responseassetstatus, *platformclientv2.APIResponse, error) {
+	return p.getRespManagementRespAssetStatusAttr(ctx, p, id)
 }
 
 func (p *responsemanagementResponseassetProxy) uploadRespManagementRespAsset(ctx context.Context, d *schema.ResourceData, name, filePath, divisionId string) (respBody *platformclientv2.Createresponseassetresponse, resp *platformclientv2.APIResponse, err error) {
@@ -323,4 +331,16 @@ func deleteRespManagementRespAssetFn(ctx context.Context, p *responsemanagementR
 	}
 	rc.DeleteCacheItem(p.assetCache, id)
 	return resp, nil
+}
+
+// getRespManagementRespAssetStatusFn is an implementation function for getting the upload status of a Genesys Cloud responsemanagement responseasset
+func getRespManagementRespAssetStatusFn(ctx context.Context, p *responsemanagementResponseassetProxy, id string) (*platformclientv2.Responseassetstatus, *platformclientv2.APIResponse, error) {
+	// Set resource context for SDK debug logging
+	ctx = provider.EnsureResourceContext(ctx, ResourceType)
+
+	status, resp, err := p.responseManagementApi.GetResponsemanagementResponseassetsStatusStatusId(id)
+	if err != nil {
+		return nil, resp, fmt.Errorf("failed to get response asset upload status: %s", err)
+	}
+	return status, resp, nil
 }
