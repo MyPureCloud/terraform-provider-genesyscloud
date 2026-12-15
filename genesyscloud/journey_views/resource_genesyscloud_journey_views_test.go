@@ -31,7 +31,7 @@ func TestAccResourceJourneyViewsBasic(t *testing.T) {
 		predicatesDimension         = "mediaType"
 		predicatesValues            = "VOICE"
 		predicatesOperator          = "Matches"
-		predicatesArrayOperator     = "MatchAny"
+		predicatesArrayOperator     = "" // mediaType is not an array, so arrayOperator must not be sent
 		predicatesNoValue           = false
 		numberPredicatesDimension   = "wrapupDurationMs"
 		numberPredicatesOperator    = "Matches"
@@ -354,16 +354,22 @@ func generateFollowedBy(id string) string {
         `, id)
 }
 
+// generatePredicates omits array_operator when arrayOperator is empty, because the API
+// rejects arrayOperator on dimensions that are not arrays (e.g. mediaType).
 func generatePredicates(dimension string, values string, operator string, arrayOperator string, noValue bool) string {
+	arrayOperatorLine := ""
+	if arrayOperator != "" {
+		arrayOperatorLine = fmt.Sprintf(`array_operator = "%s"`, arrayOperator)
+	}
 	return fmt.Sprintf(`
             predicates  {
                 dimension      = "%s"
                 values         = ["%s"]
                 operator       = "%s"
-                array_operator = "%s"
+                %s
                 no_value       = %v
             }
-            `, dimension, values, operator, arrayOperator, noValue)
+            `, dimension, values, operator, arrayOperatorLine, noValue)
 }
 
 func generateRange(properties []string) string {

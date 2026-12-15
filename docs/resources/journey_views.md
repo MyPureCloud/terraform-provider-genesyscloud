@@ -396,7 +396,7 @@ Required:
 
 Optional:
 
-- `array_operator` (String) Optional operator on how to match array attributes, default is MatchAny. Valid values: MatchAny, MatchAll, MatchOnly. Defaults to `MatchAny`.
+- `array_operator` (String) Optional operator on how to match array attributes, default is MatchAny. Only valid when the dimension is an array attribute; leave unset otherwise. Valid values: MatchAny, MatchAll, MatchOnly.
 - `no_value` (Boolean) set this to true if no specific value to be considered.
 - `operator` (String) Optional operator, default is Matches. Valid values: Matches.Valid values: Matches, NotMatches. Defaults to `Matches`.
 
