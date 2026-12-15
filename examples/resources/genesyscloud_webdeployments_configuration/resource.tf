@@ -58,6 +58,7 @@ resource "genesyscloud_webdeployments_configuration" "example_configuration" {
         max_file_size_kb = 128
       }
     }
+    rich_survey_enabled = true
     apps {
       conversations {
         enabled                     = true

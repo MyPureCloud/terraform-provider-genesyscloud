@@ -101,6 +101,7 @@ resource "genesyscloud_webdeployments_configuration" "example_configuration" {
         max_file_size_kb = 128
       }
     }
+    rich_survey_enabled = true
     apps {
       conversations {
         enabled                     = true
@@ -423,6 +424,7 @@ Optional:
 - `file_upload` (Block List, Max: 1) File upload settings for messenger (see [below for nested schema](#nestedblock--messenger--file_upload))
 - `home_screen` (Block List, Max: 1) The settings for the home screen (see [below for nested schema](#nestedblock--messenger--home_screen))
 - `launcher_button` (Block List, Max: 1) The settings for the launcher button (see [below for nested schema](#nestedblock--messenger--launcher_button))
+- `rich_survey_enabled` (Boolean) Whether or not rich in-app surveys are enabled for messenger
 - `session_persistence_type` (String) The session persistence type for messenger. Valid values: AcrossSubdomains, DomainOrSubdomainOnly
 - `styles` (Block List, Max: 1) The style settings for messenger (see [below for nested schema](#nestedblock--messenger--styles))
 
