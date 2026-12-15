@@ -2,7 +2,7 @@ package idp_purecloud
 
 import (
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v205/platformclientv2"
 )
 
 /*
