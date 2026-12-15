@@ -8,7 +8,7 @@ import (
 
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/provider"
 
-	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v205/platformclientv2"
 )
 
 /*
@@ -183,7 +183,7 @@ func getAllQualityFormsEvaluationFn(ctx context.Context, p *qualityFormsEvaluati
 	var allForms []platformclientv2.Evaluationformresponse
 	const pageSize = 100
 
-	forms, apiResponse, err := p.qualityApi.GetQualityFormsEvaluations(pageSize, 1, "", "", "", "", "", "")
+	forms, apiResponse, err := p.qualityApi.GetQualityFormsEvaluations(pageSize, 1, "", "", "", "", "", "", "")
 	if err != nil {
 		return nil, apiResponse, fmt.Errorf("Failed to get evaluation forms: %v", err)
 	}
@@ -195,7 +195,7 @@ func getAllQualityFormsEvaluationFn(ctx context.Context, p *qualityFormsEvaluati
 	allForms = append(allForms, *forms.Entities...)
 
 	for pageNum := 2; pageNum <= *forms.PageCount; pageNum++ {
-		forms, apiResponse, err := p.qualityApi.GetQualityFormsEvaluations(pageSize, pageNum, "", "", "", "", "", "")
+		forms, apiResponse, err := p.qualityApi.GetQualityFormsEvaluations(pageSize, pageNum, "", "", "", "", "", "", "")
 		if err != nil {
 			return nil, apiResponse, fmt.Errorf("Failed to get evaluation forms: %v", err)
 		}

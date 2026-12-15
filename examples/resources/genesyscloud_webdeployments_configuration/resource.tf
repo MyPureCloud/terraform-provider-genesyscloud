@@ -18,6 +18,14 @@ resource "genesyscloud_webdeployments_configuration" "example_configuration" {
       key   = "MessengerLauncherButtonText"
       value = "Chat with us"
     }
+    localized_labels {
+      key   = "VideoRecordingConsentDisclaimer"
+      value = "This video session may be recorded."
+    }
+    localized_labels {
+      key   = "VideoRecordingConsentAcceptance"
+      value = "I consent to this video session being recorded."
+    }
   }
   position {
     alignment    = "Auto"
@@ -50,6 +58,7 @@ resource "genesyscloud_webdeployments_configuration" "example_configuration" {
         max_file_size_kb = 128
       }
     }
+    rich_survey_enabled = true
     apps {
       conversations {
         enabled                     = true
@@ -105,6 +114,10 @@ resource "genesyscloud_webdeployments_configuration" "example_configuration" {
       allow_camera       = true
       allow_screen_share = true
       allow_microphone   = true
+    }
+    recording {
+      allowed      = true
+      consent_mode = "Required"
     }
   }
   # journey_events {

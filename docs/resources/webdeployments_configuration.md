@@ -61,6 +61,14 @@ resource "genesyscloud_webdeployments_configuration" "example_configuration" {
       key   = "MessengerLauncherButtonText"
       value = "Chat with us"
     }
+    localized_labels {
+      key   = "VideoRecordingConsentDisclaimer"
+      value = "This video session may be recorded."
+    }
+    localized_labels {
+      key   = "VideoRecordingConsentAcceptance"
+      value = "I consent to this video session being recorded."
+    }
   }
   position {
     alignment    = "Auto"
@@ -93,6 +101,7 @@ resource "genesyscloud_webdeployments_configuration" "example_configuration" {
         max_file_size_kb = 128
       }
     }
+    rich_survey_enabled = true
     apps {
       conversations {
         enabled                     = true
@@ -148,6 +157,10 @@ resource "genesyscloud_webdeployments_configuration" "example_configuration" {
       allow_camera       = true
       allow_screen_share = true
       allow_microphone   = true
+    }
+    recording {
+      allowed      = true
+      consent_mode = "Required"
     }
   }
   # journey_events {
@@ -300,16 +313,16 @@ Required:
 
 Optional:
 
-- `language` (String) Language of localized labels in messenger homescreen, push notification, or messenger launcher button (eg. en-us, de-de)
-- `localized_labels` (Block List) Contains localized labels used in messenger homescreen, push notification, or messenger launcher button. PushNotificationTitle and PushNotificationBody are required when notifications are enabled. (see [below for nested schema](#nestedblock--custom_i18n_labels--localized_labels))
+- `language` (String) Language of localized labels in messenger homescreen, push notification, messenger launcher button, or video recording consent (eg. en-us, de-de)
+- `localized_labels` (Block List) Contains localized labels used in messenger homescreen, push notification, messenger launcher button, or video recording consent. PushNotificationTitle and PushNotificationBody are required when notifications are enabled. (see [below for nested schema](#nestedblock--custom_i18n_labels--localized_labels))
 
 <a id="nestedblock--custom_i18n_labels--localized_labels"></a>
 ### Nested Schema for `custom_i18n_labels.localized_labels`
 
 Required:
 
-- `key` (String) Contains localized label key used in messenger homescreen, push notification, or messenger launcher button.
-- `value` (String) Contains localized label value used in messenger homescreen, push notification, or messenger launcher button.
+- `key` (String) Contains localized label key used in messenger homescreen, push notification, messenger launcher button, or video recording consent. VideoRecordingConsentDisclaimer and VideoRecordingConsentAcceptance are the consent texts shown to the customer when video recording is allowed.
+- `value` (String) Contains localized label value used in messenger homescreen, push notification, messenger launcher button, or video recording consent.
 
 
 
@@ -411,6 +424,7 @@ Optional:
 - `file_upload` (Block List, Max: 1) File upload settings for messenger (see [below for nested schema](#nestedblock--messenger--file_upload))
 - `home_screen` (Block List, Max: 1) The settings for the home screen (see [below for nested schema](#nestedblock--messenger--home_screen))
 - `launcher_button` (Block List, Max: 1) The settings for the launcher button (see [below for nested schema](#nestedblock--messenger--launcher_button))
+- `rich_survey_enabled` (Boolean) Whether or not rich in-app surveys are enabled for messenger
 - `session_persistence_type` (String) The session persistence type for messenger. Valid values: AcrossSubdomains, DomainOrSubdomainOnly
 - `styles` (Block List, Max: 1) The style settings for messenger (see [below for nested schema](#nestedblock--messenger--styles))
 
@@ -669,6 +683,7 @@ Optional:
 - `agent` (Block List, Max: 1) Video Settings for agent (see [below for nested schema](#nestedblock--video--agent))
 - `channels` (List of String) List of channels through which video chat is available
 - `enabled` (Boolean) Whether or not video is enabled
+- `recording` (Block List, Max: 1) Video chat recording and customer consent settings (see [below for nested schema](#nestedblock--video--recording))
 - `user` (Block List, Max: 1) Video Settings for user (see [below for nested schema](#nestedblock--video--user))
 
 <a id="nestedblock--video--agent"></a>
@@ -689,6 +704,15 @@ Optional:
 
 - `url` (String) BackgroundImage URL for agent video settings
 
+
+
+<a id="nestedblock--video--recording"></a>
+### Nested Schema for `video.recording`
+
+Optional:
+
+- `allowed` (Boolean) Whether or not video chat recording is allowed. Defaults to false when not set
+- `consent_mode` (String) Customer consent behaviour when recording is allowed. Required when allowed is true. Valid values: Optional, Required, None
 
 
 <a id="nestedblock--video--user"></a>

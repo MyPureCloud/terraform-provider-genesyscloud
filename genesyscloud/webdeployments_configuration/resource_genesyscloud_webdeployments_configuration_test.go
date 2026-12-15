@@ -15,7 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
-	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v205/platformclientv2"
 )
 
 type scCustomMessageConfig struct {
@@ -280,6 +280,7 @@ func TestAccResourceWebDeploymentsConfigurationComplex(t *testing.T) {
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.file_upload.0.mode.1.file_types.0", "image/jpeg"),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.file_upload.0.mode.1.max_file_size_kb", "123"),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.session_persistence_type", "AcrossSubdomains"),
+					resource.TestCheckResourceAttr(resourcePath, "messenger.0.rich_survey_enabled", util.TrueValue),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.apps.#", "1"),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.apps.0.conversations.#", "1"),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.apps.0.conversations.0.enabled", util.TrueValue),
@@ -435,6 +436,7 @@ func TestAccResourceWebDeploymentsConfigurationComplex(t *testing.T) {
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.file_upload.0.mode.1.file_types.0", "image/jpeg"),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.file_upload.0.mode.1.max_file_size_kb", "123"),
 					resource.TestCheckResourceAttr(resourcePath, "messenger.0.session_persistence_type", "AcrossSubdomains"),
+					resource.TestCheckResourceAttr(resourcePath, "messenger.0.rich_survey_enabled", util.TrueValue),
 					resource.TestCheckResourceAttr(resourcePath, "cobrowse.#", "1"),
 					resource.TestCheckResourceAttr(resourcePath, "cobrowse.0.enabled", util.FalseValue),
 					resource.TestCheckResourceAttr(resourcePath, "cobrowse.0.allow_agent_control", util.FalseValue),
@@ -1147,6 +1149,7 @@ func complexConfigurationResource(name, description, kbId string, nestedBlocks .
 				}
 			}
 			session_persistence_type = "AcrossSubdomains"
+			rich_survey_enabled = true
 			apps {
 				conversations {
 					enabled = true
@@ -1660,6 +1663,255 @@ func TestAccResourceWebDeploymentsConfigurationTrackingSettingsLimits(t *testing
 		},
 		CheckDestroy: verifyConfigurationDestroyed,
 	})
+}
+
+func TestAccResourceWebDeploymentsConfigurationVideoRecording(t *testing.T) {
+	t.Parallel()
+	var (
+		resourceLabel     = "webdeploy-video-recording-test"
+		resourcePath      = ResourceType + "." + resourceLabel
+		configName        = "tf-video-recording-config-" + uuid.NewString()
+		configDescription = "Test Configuration with video recording consent"
+		languages         = []string{"en-us"}
+		defaultLang       = "en-us"
+		disclaimer        = "This video session may be recorded."
+		disclaimerUpdate  = "This video session will be recorded."
+		acceptance        = "I consent to this video session being recorded."
+	)
+
+	cleanupWebDeploymentsConfiguration(t, "tf-video-recording-config-")
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { util.TestAccPreCheck(t) },
+		ProviderFactories: provider.GetProviderFactories(providerResources, providerDataSources),
+		Steps: []resource.TestStep{
+			// Create with recording required
+			{
+				Config: generateConfigurationResource(
+					resourceLabel,
+					configName,
+					configDescription,
+					languages,
+					defaultLang,
+					generateVideoRecordingConsentLabels(defaultLang, disclaimer, acceptance),
+					generateVideoRecordingSettings("true", "Required"),
+				),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourcePath, "name", configName),
+					resource.TestCheckResourceAttr(resourcePath, "video.#", "1"),
+					resource.TestCheckResourceAttr(resourcePath, "video.0.enabled", util.TrueValue),
+					resource.TestCheckResourceAttr(resourcePath, "video.0.recording.#", "1"),
+					resource.TestCheckResourceAttr(resourcePath, "video.0.recording.0.allowed", util.TrueValue),
+					resource.TestCheckResourceAttr(resourcePath, "video.0.recording.0.consent_mode", "Required"),
+					resource.TestCheckResourceAttr(resourcePath, "custom_i18n_labels.#", "1"),
+					resource.TestCheckResourceAttr(resourcePath, "custom_i18n_labels.0.language", defaultLang),
+					resource.TestCheckResourceAttr(resourcePath, "custom_i18n_labels.0.localized_labels.#", "2"),
+					resource.TestCheckResourceAttr(resourcePath, "custom_i18n_labels.0.localized_labels.0.key", "VideoRecordingConsentDisclaimer"),
+					resource.TestCheckResourceAttr(resourcePath, "custom_i18n_labels.0.localized_labels.0.value", disclaimer),
+					resource.TestCheckResourceAttr(resourcePath, "custom_i18n_labels.0.localized_labels.1.key", "VideoRecordingConsentAcceptance"),
+					resource.TestCheckResourceAttr(resourcePath, "custom_i18n_labels.0.localized_labels.1.value", acceptance),
+				),
+			},
+			// Update consent mode and disclaimer text
+			{
+				Config: generateConfigurationResource(
+					resourceLabel,
+					configName,
+					configDescription,
+					languages,
+					defaultLang,
+					generateVideoRecordingConsentLabels(defaultLang, disclaimerUpdate, acceptance),
+					generateVideoRecordingSettings("true", "Optional"),
+				),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourcePath, "video.0.recording.0.allowed", util.TrueValue),
+					resource.TestCheckResourceAttr(resourcePath, "video.0.recording.0.consent_mode", "Optional"),
+					resource.TestCheckResourceAttr(resourcePath, "custom_i18n_labels.0.localized_labels.0.value", disclaimerUpdate),
+				),
+			},
+			// Update consent mode to None
+			{
+				Config: generateConfigurationResource(
+					resourceLabel,
+					configName,
+					configDescription,
+					languages,
+					defaultLang,
+					generateVideoRecordingConsentLabels(defaultLang, disclaimerUpdate, acceptance),
+					generateVideoRecordingSettings("true", "None"),
+				),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourcePath, "video.0.recording.0.allowed", util.TrueValue),
+					resource.TestCheckResourceAttr(resourcePath, "video.0.recording.0.consent_mode", "None"),
+				),
+			},
+			// Disable recording
+			{
+				Config: generateConfigurationResource(
+					resourceLabel,
+					configName,
+					configDescription,
+					languages,
+					defaultLang,
+					generateVideoRecordingConsentLabels(defaultLang, disclaimerUpdate, acceptance),
+					generateVideoRecordingSettings("false", "None"),
+				),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourcePath, "video.0.recording.0.allowed", util.FalseValue),
+				),
+			},
+			{
+				ResourceName:            resourcePath,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"status"},
+			},
+		},
+		CheckDestroy: verifyConfigurationDestroyed,
+	})
+}
+
+func TestAccResourceWebDeploymentsConfigurationVideoRecordingInvalid(t *testing.T) {
+	t.Parallel()
+	var (
+		resourceLabel = "webdeploy-video-recording-invalid"
+		configName    = "tf-video-recording-config-" + uuid.NewString()
+	)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { util.TestAccPreCheck(t) },
+		ProviderFactories: provider.GetProviderFactories(providerResources, providerDataSources),
+		Steps: []resource.TestStep{
+			{
+				Config: generateConfigurationResource(
+					resourceLabel,
+					configName,
+					"invalid consent mode",
+					[]string{"en-us"},
+					"en-us",
+					generateVideoRecordingSettings("true", "Foo"),
+				),
+				ExpectError: regexp.MustCompile(`consent_mode to be one of`),
+			},
+		},
+	})
+}
+
+func TestAccResourceWebDeploymentsConfigurationRichSurvey(t *testing.T) {
+	t.Parallel()
+	var (
+		resourceLabel     = "webdeploy-rich-survey-test"
+		resourcePath      = ResourceType + "." + resourceLabel
+		configName        = "tf-rich-survey-config-" + uuid.NewString()
+		configDescription = "Test Configuration with rich survey"
+		languages         = []string{"en-us"}
+		defaultLang       = "en-us"
+	)
+
+	cleanupWebDeploymentsConfiguration(t, "tf-rich-survey-config-")
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { util.TestAccPreCheck(t) },
+		ProviderFactories: provider.GetProviderFactories(providerResources, providerDataSources),
+		Steps: []resource.TestStep{
+			// Create without rich_survey_enabled (backward compatible)
+			{
+				Config: generateConfigurationResource(
+					resourceLabel,
+					configName,
+					configDescription,
+					languages,
+					defaultLang,
+					generateRichSurveyMessengerSettings(""),
+				),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourcePath, "name", configName),
+					resource.TestCheckResourceAttr(resourcePath, "messenger.#", "1"),
+					resource.TestCheckResourceAttr(resourcePath, "messenger.0.enabled", util.TrueValue),
+					// An unset nested bool is sent as false, so the API should return false
+					resource.TestCheckResourceAttr(resourcePath, "messenger.0.rich_survey_enabled", util.FalseValue),
+				),
+			},
+			// Explicitly disable rich surveys
+			{
+				Config: generateConfigurationResource(
+					resourceLabel,
+					configName,
+					configDescription,
+					languages,
+					defaultLang,
+					generateRichSurveyMessengerSettings(util.FalseValue),
+				),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourcePath, "messenger.0.rich_survey_enabled", util.FalseValue),
+				),
+			},
+			// Update to enable rich surveys
+			{
+				Config: generateConfigurationResource(
+					resourceLabel,
+					configName,
+					configDescription,
+					languages,
+					defaultLang,
+					generateRichSurveyMessengerSettings(util.TrueValue),
+				),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourcePath, "messenger.0.rich_survey_enabled", util.TrueValue),
+				),
+			},
+			{
+				ResourceName:            resourcePath,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"status"},
+			},
+		},
+		CheckDestroy: verifyConfigurationDestroyed,
+	})
+}
+
+// generateRichSurveyMessengerSettings renders a messenger block. An empty richSurveyEnabled omits the attribute.
+func generateRichSurveyMessengerSettings(richSurveyEnabled string) string {
+	richSurveyAttr := ""
+	if richSurveyEnabled != "" {
+		richSurveyAttr = "rich_survey_enabled = " + richSurveyEnabled
+	}
+	return fmt.Sprintf(`
+	messenger {
+		enabled = true
+		%s
+	}
+`, richSurveyAttr)
+}
+
+func generateVideoRecordingConsentLabels(language, disclaimer, acceptance string) string {
+	return fmt.Sprintf(`
+	custom_i18n_labels {
+		language = "%s"
+		localized_labels {
+			key   = "VideoRecordingConsentDisclaimer"
+			value = "%s"
+		}
+		localized_labels {
+			key   = "VideoRecordingConsentAcceptance"
+			value = "%s"
+		}
+	}
+`, language, disclaimer, acceptance)
+}
+
+func generateVideoRecordingSettings(allowed, consentMode string) string {
+	return fmt.Sprintf(`
+	video {
+		enabled  = true
+		channels = ["Webmessaging"]
+		recording {
+			allowed      = %s
+			consent_mode = "%s"
+		}
+	}
+`, allowed, consentMode)
 }
 
 func verifyConfigurationDestroyed(state *terraform.State) error {
