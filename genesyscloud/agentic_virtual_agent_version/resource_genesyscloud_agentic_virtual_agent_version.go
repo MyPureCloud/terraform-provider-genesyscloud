@@ -12,7 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v205/platformclientv2"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/consistency_checker"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/provider"
 	resourceExporter "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/resource_exporter"
@@ -643,8 +643,14 @@ func buildDefinitionFromResourceData(d *schema.ResourceData) *AgenticVirtualAgen
 	}
 
 	// Guardrails
+	// An empty guardrails {} block arrives as a list holding a nil element. Send an
+	// empty object for it so the API returns the block on read and the plan settles.
 	if v, ok := defMap["guardrails"].([]interface{}); ok && len(v) > 0 {
-		def.Guardrails = expandGuardrails(v[0].(map[string]interface{}))
+		if guardrailsMap, ok := v[0].(map[string]interface{}); ok {
+			def.Guardrails = expandGuardrails(guardrailsMap)
+		} else {
+			def.Guardrails = &AgenticVirtualAgentGuardrails{}
+		}
 	}
 
 	// Tools
@@ -1035,16 +1041,24 @@ func expandEvents(list []interface{}) []AgenticVirtualAgentEventSettings {
 
 func expandSettings(m map[string]interface{}) *AgenticVirtualAgentVersionSettings {
 	settings := &AgenticVirtualAgentVersionSettings{}
+	// Empty blocks arrive as a list holding a nil element, so the type assertions must be checked.
 	if csList, ok := m["comfort_statement"].([]interface{}); ok && len(csList) > 0 {
-		csMap := csList[0].(map[string]interface{})
-		cs := &AgenticVirtualAgentComfortStatementSettings{}
-		if v, ok := csMap["enabled"].(bool); ok {
-			cs.Enabled = &v
+		if csMap, ok := csList[0].(map[string]interface{}); ok {
+			cs := &AgenticVirtualAgentComfortStatementSettings{}
+			if v, ok := csMap["enabled"].(bool); ok {
+				cs.Enabled = &v
+			}
+			settings.ComfortStatement = cs
 		}
-		settings.ComfortStatement = cs
 	}
+	// An empty dynamic_turn_instructions {} block is sent as an empty object so the
+	// API returns the block on read and the plan settles.
 	if dtiList, ok := m["dynamic_turn_instructions"].([]interface{}); ok && len(dtiList) > 0 {
-		settings.DynamicTurnInstructions = expandDynamicTurnInstructions(dtiList[0].(map[string]interface{}))
+		if dtiMap, ok := dtiList[0].(map[string]interface{}); ok {
+			settings.DynamicTurnInstructions = expandDynamicTurnInstructions(dtiMap)
+		} else {
+			settings.DynamicTurnInstructions = &AgenticVirtualAgentDynamicTurnInstructions{}
+		}
 	}
 	return settings
 }

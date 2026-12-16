@@ -4,7 +4,7 @@ import (
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util/lists"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/mypurecloud/platform-client-sdk-go/v204/platformclientv2"
+	"github.com/mypurecloud/platform-client-sdk-go/v205/platformclientv2"
 )
 
 func buildAppConversations(conversations []interface{}) *platformclientv2.Conversationappsettings {
@@ -202,6 +202,10 @@ func buildMessengerSettings(d *schema.ResourceData) *platformclientv2.Messengers
 		messengerSettings.SessionPersistenceType = &sessionPersistenceType
 	}
 
+	if richSurveyEnabled, ok := cfg["rich_survey_enabled"].(bool); ok {
+		messengerSettings.RichSurveyEnabled = &richSurveyEnabled
+	}
+
 	return messengerSettings
 }
 
@@ -382,6 +386,10 @@ func FlattenMessengerSettings(messengerSettings *platformclientv2.Messengersetti
 
 	if messengerSettings.SessionPersistenceType != nil {
 		ret["session_persistence_type"] = *messengerSettings.SessionPersistenceType
+	}
+
+	if messengerSettings.RichSurveyEnabled != nil {
+		ret["rich_survey_enabled"] = *messengerSettings.RichSurveyEnabled
 	}
 
 	return []interface{}{ret}
