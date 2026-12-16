@@ -9,6 +9,7 @@ import (
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util/lists"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util/resourcedata"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/mypurecloud/platform-client-sdk-go/v205/platformclientv2"
 )
@@ -51,7 +52,74 @@ func buildSdkQuestionGroups(d *schema.ResourceData) *[]platformclientv2.Evaluati
 		}
 	}
 
+	keepOnlyConfiguredAnswerOptionIds(d.GetRawConfig(), evalQuestionGroups)
+
 	return &evalQuestionGroups
+}
+
+func keepOnlyConfiguredAnswerOptionIds(rawConfig cty.Value, groups []platformclientv2.Evaluationquestiongroup) {
+	if rawConfig.IsNull() || !rawConfig.IsKnown() {
+		return
+	}
+	rawGroups := rawConfig.GetAttr("question_groups")
+	if rawGroups.IsNull() || !rawGroups.IsKnown() {
+		return
+	}
+	groupVals := rawGroups.AsValueSlice()
+	for i := range groups {
+		if i >= len(groupVals) {
+			return
+		}
+		rawQuestions := groupVals[i].GetAttr("questions")
+		if groups[i].Questions == nil || rawQuestions.IsNull() || !rawQuestions.IsKnown() {
+			continue
+		}
+		questionVals := rawQuestions.AsValueSlice()
+		for j := range *groups[i].Questions {
+			if j >= len(questionVals) {
+				break
+			}
+			question := &(*groups[i].Questions)[j]
+			clearUnconfiguredAnswerOptionIds(question.AnswerOptions, questionVals[j].GetAttr("answer_options"))
+			rawOptionQuestions := questionVals[j].GetAttr("multiple_select_option_questions")
+			if question.MultipleSelectOptionQuestions == nil || rawOptionQuestions.IsNull() || !rawOptionQuestions.IsKnown() {
+				continue
+			}
+			optionQuestionVals := rawOptionQuestions.AsValueSlice()
+			for m := range *question.MultipleSelectOptionQuestions {
+				if m >= len(optionQuestionVals) {
+					break
+				}
+				clearUnconfiguredAnswerOptionIds((*question.MultipleSelectOptionQuestions)[m].AnswerOptions, optionQuestionVals[m].GetAttr("answer_options"))
+			}
+		}
+	}
+}
+
+func clearUnconfiguredAnswerOptionIds(options *[]platformclientv2.Answeroption, rawOptions cty.Value) {
+	if options == nil || rawOptions.IsNull() || !rawOptions.IsKnown() {
+		return
+	}
+	optionVals := rawOptions.AsValueSlice()
+	for k := range *options {
+		if k >= len(optionVals) {
+			return
+		}
+		if !isAnswerOptionIdConfigured(optionVals[k]) {
+			(*options)[k].Id = nil
+		}
+	}
+}
+
+func isAnswerOptionIdConfigured(rawOption cty.Value) bool {
+	if rawOption.IsNull() || !rawOption.IsKnown() {
+		return true
+	}
+	id := rawOption.GetAttr("id")
+	if !id.IsKnown() {
+		return true
+	}
+	return !id.IsNull() && id.AsString() != ""
 }
 
 func buildSdkQuestions(questions []interface{}) *[]platformclientv2.Evaluationquestion {
