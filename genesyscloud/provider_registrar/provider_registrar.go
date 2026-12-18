@@ -220,25 +220,19 @@ type RegisterInstance struct {
 }
 
 func GetProviderResources() (resources map[string]*schema.Resource, datasources map[string]*schema.Resource) {
-	if !resourceMapsAreRegistered() {
-		registerResources()
-	}
+	ensureRegistered()
 	return providerResources, providerDataSources
 }
 
 func GetResourceExporters() (exporters map[string]*resourceExporter.ResourceExporter) {
-	if !resourceMapsAreRegistered() {
-		registerResources()
-	}
+	ensureRegistered()
 	return resourceExporters
 }
 
 // GetResourceExporterByResourceType returns the resource exporter for a given resource type
 // Needed by MRMO - do not remove if it appears to be unused
 func GetResourceExporterByResourceType(resourceType string) *resourceExporter.ResourceExporter {
-	if !resourceMapsAreRegistered() {
-		registerResources()
-	}
+	ensureRegistered()
 	return resourceExporters[resourceType]
 }
 
@@ -255,20 +249,17 @@ func ResourceTypeSupportsExport(resourceType string) bool {
 }
 
 func GetResourceTypeNames() []string {
-	if !resourceMapsAreRegistered() {
-		registerResources()
-	}
+	ensureRegistered()
 	return providerResourceTypes
 }
 
-func resourceMapsAreRegistered() bool {
-	if providerResources == nil || providerDataSources == nil || resourceExporters == nil {
-		return false
-	}
-	if len(providerResources) == 0 || len(providerDataSources) == 0 || len(resourceExporters) == 0 {
-		return false
-	}
-	return true
+// registerOnce guarantees registerResources runs exactly once, even when many goroutines
+// make their first registry call at the same time. Callers that lose the race block until
+// registration has fully completed, so no one reads a half-built map.
+var registerOnce sync.Once
+
+func ensureRegistered() {
+	registerOnce.Do(registerResources)
 }
 
 func registerResources() {
