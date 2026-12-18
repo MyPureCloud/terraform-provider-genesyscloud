@@ -175,15 +175,18 @@ func repetitionCheckResource() *schema.Resource {
 				Required:     true,
 				ValidateFunc: validation.IntAtLeast(1),
 			},
+			"comparison_method": {
+				Description:  "How repeated messages are compared. Text compares the literal message text (Levenshtein-based). Semantic compares the meaning of the messages. Allowed values: Text, Semantic.",
+				Type:         schema.TypeString,
+				Optional:     true,
+				Default:      "Text",
+				ValidateFunc: validation.StringInSlice([]string{"Text", "Semantic"}, false),
+			},
 			"similarity": {
-				Description: "The similarity category compared to the Levenshtein result that triggers this check's instruction. Allowed values: Moderate, VeryStrict.",
-				Type:        schema.TypeString,
-				Required:    true,
-				// NOTE: although the hidden swagger enum lists Loose/Moderate/Strict/VeryStrict, the
-				// live API only accepts Moderate and VeryStrict (verified via a 400 validation error:
-				// "repetition check similarity must be 'Moderate' or 'VeryStrict'"). Validate against
-				// what the API actually accepts so users get a plan-time error instead of a 400.
-				ValidateFunc: validation.StringInSlice([]string{"Moderate", "VeryStrict"}, false),
+				Description:  "The similarity threshold that triggers this check's instruction. Allowed values: VeryLoose, Loose, Moderate, Strict, VeryStrict.",
+				Type:         schema.TypeString,
+				Required:     true,
+				ValidateFunc: validation.StringInSlice([]string{"VeryLoose", "Loose", "Moderate", "Strict", "VeryStrict"}, false),
 			},
 			"instruction": {
 				Description: "The instruction added to the virtual agent's turn when message similarity matches the configured category.",

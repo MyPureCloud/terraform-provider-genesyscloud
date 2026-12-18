@@ -333,11 +333,14 @@ type AgenticVirtualAgentDynamicTurnInstructions struct {
 // AgenticVirtualAgentRepetitionCheck is a rule that detects repeated user or agent messages and
 // adds a corrective instruction to the agent's turn.
 // Required: type, messages, similarity, instruction
+// Optional: comparisonMethod ("Text" = Levenshtein-based literal comparison, "Semantic" = meaning).
+// The backend defaults comparisonMethod to Text when it is omitted. Ref: SAGE-1083 / public-api-v2 PR #18495.
 type AgenticVirtualAgentRepetitionCheck struct {
-	Type        string `json:"type"`
-	Messages    int    `json:"messages"`
-	Similarity  string `json:"similarity"`
-	Instruction string `json:"instruction"`
+	Type             string `json:"type"`
+	Messages         int    `json:"messages"`
+	ComparisonMethod string `json:"comparisonMethod,omitempty"`
+	Similarity       string `json:"similarity"`
+	Instruction      string `json:"instruction"`
 }
 
 // =============================================================================
