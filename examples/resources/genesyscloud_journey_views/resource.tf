@@ -30,10 +30,11 @@ resource "genesyscloud_journey_views" "journey_view" {
       type = "And"
       predicates {
 
-        dimension = "channels"
-        values    = ["CALLBACK", "CALL"]
-        operator  = "Matches"
-        no_value  = false
+        dimension      = "channels"
+        values         = ["CALLBACK", "CALL"]
+        operator       = "Matches"
+        array_operator = "MatchAll"
+        no_value       = false
       }
     }
     followed_by {

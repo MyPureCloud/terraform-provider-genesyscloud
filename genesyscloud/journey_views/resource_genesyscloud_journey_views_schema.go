@@ -88,6 +88,13 @@ var (
 				ValidateFunc: validation.StringInSlice([]string{"Matches", "NotMatches"}, false),
 				Default:      "Matches",
 			},
+			"array_operator": {
+				Description:  "Optional operator on how to match array attributes, default is MatchAny. Only valid when the dimension is an array attribute; leave unset otherwise. Valid values: MatchAny, MatchAll, MatchOnly.",
+				Type:         schema.TypeString,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.StringInSlice([]string{"MatchAny", "MatchAll", "MatchOnly"}, false),
+			},
 			"no_value": {
 				Description: "set this to true if no specific value to be considered.",
 				Type:        schema.TypeBool,
