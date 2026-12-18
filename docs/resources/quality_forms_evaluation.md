@@ -252,12 +252,12 @@ Optional:
 
 - `assistance_conditions` (Block List) List of assistance conditions which are combined together with a logical AND operator. (see [below for nested schema](#nestedblock--question_groups--questions--answer_options--assistance_conditions))
 - `built_in_type` (String) The built-in type of this answer option. Only used for Multiple Select answer options. Valid values: Selected, Unselected.
+- `id` (String) The ID for the answer option. If not set, the ID is assigned by the platform.
 - `text` (String) The text for the answer option. Required for regular answer options.
 
 Read-Only:
 
 - `context_id` (String) An identifier for this answer that stays the same across versions of the form.
-- `id` (String) The ID for the answer option.
 
 <a id="nestedblock--question_groups--questions--answer_options--assistance_conditions"></a>
 ### Nested Schema for `question_groups.questions.answer_options.assistance_conditions`
@@ -305,12 +305,12 @@ Optional:
 
 - `assistance_conditions` (Block List) List of assistance conditions which are combined together with a logical AND operator. (see [below for nested schema](#nestedblock--question_groups--questions--multiple_select_option_questions--answer_options--assistance_conditions))
 - `built_in_type` (String) The built-in type of this answer option. Only used for Multiple Select answer options. Valid values: Selected, Unselected.
+- `id` (String) The ID for the answer option. If not set, the ID is assigned by the platform.
 - `text` (String) The text for the answer option. Required for regular answer options.
 
 Read-Only:
 
 - `context_id` (String) An identifier for this answer that stays the same across versions of the form.
-- `id` (String) The ID for the answer option.
 
 <a id="nestedblock--question_groups--questions--multiple_select_option_questions--answer_options--assistance_conditions"></a>
 ### Nested Schema for `question_groups.questions.multiple_select_option_questions.answer_options.assistance_conditions`
