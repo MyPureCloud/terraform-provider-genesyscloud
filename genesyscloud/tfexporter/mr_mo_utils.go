@@ -306,12 +306,13 @@ func (g *GenesysCloudResourceExporter) ExportByTypeForMrMo(resType string, gener
 
 // diagNoResourceExportedForMrMo explains why ExportForMrMoByID produced no resource.
 //
-// getResourcesForType drops an instance for two different reasons: the read
-// returned 404/410 (the entity is gone), or the read failed with another error
-// (for example a 403 for a missing permission). The second kind is recorded in
-// resourceErrors. Reporting both as "Resource <id> not found" hides the real
-// cause and makes the caller treat a fixable failure as a missing entity
-// (MRMO-996), so a recorded read error is returned as is.
+// getResourcesForType drops an instance for two different reasons:
+//   - The read returned 404/410. Nothing is recorded, and this returns
+//     "Resource <id> not found" so callers can tell the entity is gone.
+//   - The read failed with any other error, for example a 403 for a missing
+//     permission. The error is recorded in resourceErrors, and this returns it
+//     so the caller sees the real cause and does not mistake the failure for a
+//     missing entity.
 func (g *GenesysCloudResourceExporter) diagNoResourceExportedForMrMo(resType, resourceId string) diag.Diagnostics {
 	for _, e := range g.resourceErrorsForType(resType) {
 		if e.ResourceID == resourceId {
