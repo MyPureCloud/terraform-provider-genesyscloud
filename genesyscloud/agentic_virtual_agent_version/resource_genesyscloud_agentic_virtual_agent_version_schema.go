@@ -37,6 +37,45 @@ var agenticVirtualAgentMcpErrorCodes = []string{
 	"McpTimeout",
 }
 
+var agenticVirtualAgentA2AErrorCodes = []string{
+	"AgentAuthRequired",
+	"AgentTaskIncomplete",
+	"TaskRejected",
+	"TaskCanceled",
+	"RateLimited",
+	"RemoteAgentRateLimited",
+	"IntegrationConfigError",
+	"InvalidToolInput",
+	"InvalidToolOutput",
+	"AgentAuthFailed",
+	"InternalError",
+	"RemoteAgentError",
+	"TaskFailed",
+	"TaskStateUnknown",
+	"EmptyAgentResponse",
+	"AgentUnavailable",
+	"AgentUnreachable",
+	"AgentTimeout",
+}
+
+// The API validates error codes against one list covering both A2A and MCP; pairing a
+// code with A2AError or McpError is checked by the API when the version is published.
+var agenticVirtualAgentErrorCodes = unionErrorCodes(agenticVirtualAgentA2AErrorCodes, agenticVirtualAgentMcpErrorCodes)
+
+func unionErrorCodes(lists ...[]string) []string {
+	seen := make(map[string]bool)
+	var result []string
+	for _, list := range lists {
+		for _, code := range list {
+			if !seen[code] {
+				seen[code] = true
+				result = append(result, code)
+			}
+		}
+	}
+	return result
+}
+
 // SetRegistrar registers the resource.
 func SetRegistrar(regInstance registrar.Registrar) {
 	regInstance.RegisterResource(ResourceType, ResourceAgenticVirtualAgentVersion())
@@ -286,7 +325,7 @@ func toolResource() *schema.Resource {
 				Optional:    true,
 				Elem:        outputInstructionResource(),
 			},
-			// Inputs and input_validation apply to DataAction, MCP, and Knowledge tools.
+			// Inputs and input_validation apply to DataAction, MCP, ExternalA2AServer, and Knowledge tools.
 			// For Knowledge tools, inputs express a dependency/gating relationship only and
 			// must be marked dependency_only = true.
 			"context_retention_enabled": {
@@ -295,24 +334,24 @@ func toolResource() *schema.Resource {
 				Optional:    true,
 			},
 			"inputs": {
-				Description: "Inputs for this tool. Applies to DataAction, MCP, and Knowledge tools. For Knowledge tools, inputs must be sourced from a prior tool output and marked dependency_only = true; they establish a dependency and are not sent to the knowledge service.",
+				Description: "Inputs for this tool. Applies to DataAction, MCP, ExternalA2AServer, and Knowledge tools. For ExternalA2AServer tools, input values are sent to the external agent as A2A message metadata, keyed by target_name; do not use these inputs for credentials or tokens. For Knowledge tools, inputs must be sourced from a prior tool output and marked dependency_only = true; they establish a dependency and are not sent to the knowledge service.",
 				Type:        schema.TypeList,
 				Optional:    true,
 				Elem:        toolInputResource(),
 			},
 			"output": {
-				Description: "Name of the output type this tool returns. Applies to DataAction and MCP tools. For an MCP tool with no declared output schema, this must reference a string alias type.",
+				Description: "Name of the output type this tool returns. Applies to DataAction, MCP, and ExternalA2AServer tools. For an ExternalA2AServer tool, the structured data returned by the external agent is mapped into this type. For an MCP tool with no declared output schema, this must reference a string alias type.",
 				Type:        schema.TypeString,
 				Optional:    true,
 			},
 			"errors": {
-				Description: "Error types this tool can raise. MCP tools reference McpError types, while DataAction tools reference DataActionHttpError types.",
+				Description: "Error types this tool can raise. MCP tools reference McpError types, ExternalA2AServer tools reference A2AError types, and DataAction tools reference DataActionHttpError types.",
 				Type:        schema.TypeList,
 				Optional:    true,
 				Elem:        toolErrorResource(),
 			},
 			"input_validation": {
-				Description: "Conditions that must be checked before invoking this tool. Applies to DataAction, MCP, and Knowledge tools.",
+				Description: "Conditions that must be checked before invoking this tool. Applies to DataAction, MCP, ExternalA2AServer, and Knowledge tools.",
 				Type:        schema.TypeList,
 				Optional:    true,
 				Elem:        inputValidationResource(),
@@ -485,10 +524,10 @@ func typeDefinitionResource() *schema.Resource {
 				ValidateFunc: validation.StringInSlice([]string{"Input", "Output", "AgentInput", "AgentOutput"}, false),
 			},
 			"type": {
-				Description:  "Type value.",
+				Description:  "Type value. Error types are DataActionHttpError for DataAction tools, A2AError for ExternalA2AServer tools, and McpError for MCP tools.",
 				Type:         schema.TypeString,
 				Optional:     true,
-				ValidateFunc: validation.StringInSlice([]string{"string", "integer", "number", "boolean", "null", "object", "array", "DataActionHttpError", "McpError"}, false),
+				ValidateFunc: validation.StringInSlice([]string{"string", "integer", "number", "boolean", "null", "object", "array", "DataActionHttpError", "A2AError", "McpError"}, false),
 			},
 			"user_utterance_substring": {
 				Description: "Whether values of this string type must be copied as a contiguous substring from recent user messages.",
@@ -518,16 +557,16 @@ func typeDefinitionResource() *schema.Resource {
 				Elem:        &schema.Schema{Type: schema.TypeInt},
 			},
 			"error_codes": {
-				Description: "MCP error codes this error type can handle. Applies when type is McpError.",
+				Description: "Error codes this error type can handle, covering both A2A and MCP errors. Applies when type is A2AError or McpError.",
 				Type:        schema.TypeList,
 				Optional:    true,
 				Elem: &schema.Schema{
 					Type:         schema.TypeString,
-					ValidateFunc: validation.StringInSlice(agenticVirtualAgentMcpErrorCodes, false),
+					ValidateFunc: validation.StringInSlice(agenticVirtualAgentErrorCodes, false),
 				},
 			},
 			"default_instruction": {
-				Description: "Default instruction for handling this error type. Applies when type is DataActionHttpError or McpError.",
+				Description: "Default instruction for handling this error type. Applies when type is DataActionHttpError, A2AError or McpError.",
 				Type:        schema.TypeString,
 				Optional:    true,
 			},
