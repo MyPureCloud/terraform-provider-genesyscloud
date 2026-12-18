@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"testing"
 
+	authDivision "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/auth_division"
 	externalContactOrganization "github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/external_contacts_organization"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/provider"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util"
@@ -159,6 +160,39 @@ func TestAccResourceExternalContacts(t *testing.T) {
 			{
 				// Import/Read
 				ResourceName:      "genesyscloud_externalcontacts_contact." + contactResourceLabel1,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+		CheckDestroy: testVerifyContactDestroyed,
+	})
+}
+
+func TestAccResourceExternalContactsDivision(t *testing.T) {
+	const (
+		contactResourceLabel  = "externalcontact-division"
+		divisionResourceLabel = "externalcontact-division"
+	)
+	contactResourcePath := ResourceType + "." + contactResourceLabel
+	divisionResourcePath := authDivision.ResourceType + "." + divisionResourceLabel
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { util.TestAccPreCheck(t) },
+		ProviderFactories: provider.GetProviderFactories(providerResources, providerDataSources),
+		Steps: []resource.TestStep{
+			{
+				Config: authDivision.GenerateAuthDivisionBasic(divisionResourceLabel, "terraform-"+uuid.NewString()) +
+					GenerateBasicExternalContactResource(
+						contactResourceLabel,
+						"division test",
+						"division_id = "+divisionResourcePath+".id",
+					),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair(contactResourcePath, "division_id", divisionResourcePath, "id"),
+				),
+			},
+			{
+				ResourceName:      contactResourcePath,
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
