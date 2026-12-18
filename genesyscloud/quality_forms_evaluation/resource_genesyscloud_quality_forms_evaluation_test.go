@@ -533,9 +533,10 @@ func TestAccResourceEvaluationFormNewAttributes(t *testing.T) {
 	divisionName := "terraform-evaluation-division-" + uuid.NewString()
 
 	evaluationForm1 := EvaluationFormStruct{
-		Name:       formName,
-		Dialect:    "en-US",
-		DivisionId: authDivision.ResourceType + "." + divisionResourceLabel + ".id",
+		Name:               formName,
+		Dialect:            "en-US",
+		EvaluationFormType: "Traditional",
+		DivisionId:         authDivision.ResourceType + "." + divisionResourceLabel + ".id",
 		EvaluationSettings: &EvaluationSettingsStruct{
 			RevisionsEnabled:             true,
 			DisputesEnabled:              true,
@@ -610,6 +611,7 @@ func TestAccResourceEvaluationFormNewAttributes(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(ResourceType+"."+formResourceLabel1, "name", evaluationForm1.Name),
 					resource.TestCheckResourceAttr(ResourceType+"."+formResourceLabel1, "dialect", evaluationForm1.Dialect),
+					resource.TestCheckResourceAttr(ResourceType+"."+formResourceLabel1, "evaluation_form_type", evaluationForm1.EvaluationFormType),
 					resource.TestCheckResourceAttrPair(ResourceType+"."+formResourceLabel1, "division_id", authDivision.ResourceType+"."+divisionResourceLabel, "id"),
 					resource.TestCheckResourceAttr(ResourceType+"."+formResourceLabel1, "evaluation_settings.0.revisions_enabled", strconv.FormatBool(evaluationForm1.EvaluationSettings.RevisionsEnabled)),
 					resource.TestCheckResourceAttr(ResourceType+"."+formResourceLabel1, "evaluation_settings.0.disputes_enabled", strconv.FormatBool(evaluationForm1.EvaluationSettings.DisputesEnabled)),
