@@ -628,11 +628,13 @@ Optional:
 - `auto_dial_delay_seconds` (Number) Time in seconds after agent connects to callback before outgoing call is auto-dialed. Allowable values in range 0 - 1200 seconds. Defaults to 300 seconds.
 - `auto_end_delay_seconds` (Number) Time in seconds after agent disconnects from the outgoing call before the encasing callback is auto-ended. Allowable values in range 0 - 1200 seconds. Defaults to 300 seconds.
 - `edge_group_id` (String) The identifier of the edge group that will place the calls. Can be set to specify a custom edge group instead of the default one.
+- `enable_agent_reservation` (Boolean) The property to enable pre-dial agent reservation. Defaults to `false`.
 - `enable_auto_answer` (Boolean) Indicates if auto-answer is enabled for the given media type or subtype (default is false). Subtype settings take precedence over media type settings. Defaults to `false`.
 - `enable_auto_dial_and_end` (Boolean) Flag to enable Auto-Dial and Auto-End automation for callbacks on this queue. Defaults to `false`.
 - `live_voice_flow_id` (String) The inbound flow to transfer to if a live voice is detected during the outbound call of a customer first callback.
 - `live_voice_reaction_type` (String) The action to take if a live voice is detected during the outbound call of a customer first callback. Valid values include: HangUp, TransferToQueue, TransferToFlow
 - `manual_answer_alert_tone_seconds` (Number) How long to play the alerting tone for a manual-answer interaction.
+- `max_callback_delay_hours` (Number) The max amount of time a callback can be scheduled out into the future, in hours. Allowable values in range 1 - 720 hours (inclusive).
 - `max_retry_count` (Number) Maximum number of retries that should be attempted to try and connect a customer first callback to a customer when the initial callback attempt did not connect.
 - `mode` (String) The mode callbacks will use on this queue.
 - `pacing_modifier` (Number) Controls the maximum number of outbound calls at one time when mode is CustomerFirst.
