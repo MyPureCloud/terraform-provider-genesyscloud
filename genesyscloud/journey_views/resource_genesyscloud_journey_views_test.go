@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/provider"
 	"github.com/mypurecloud/terraform-provider-genesyscloud/genesyscloud/util"
 
@@ -281,6 +282,90 @@ func TestAccResourceJourneyViewsBasic(t *testing.T) {
 		CheckDestroy: testVerifyJourneyViewsDestroyed,
 	})
 
+}
+
+// TestAccResourceJourneyViewsArrayOperator checks that array_operator is sent and read back
+// on an array dimension (channels), and that changing it updates the view in place.
+func TestAccResourceJourneyViewsArrayOperator(t *testing.T) {
+	var (
+		journeyResourceLabel = "journey_array_operator"
+		name                 = "test journey array operator " + uuid.NewString()
+		duration             = "P1Y"
+		element1Id           = "ac6c61b5-1cd4-4c6e-a8a5-edb74d9117eb"
+		element2Id           = "7e78450e-1fae-4e15-84b1-e7ffc74fb961"
+		attributeSource      = "Voice"
+		channelsValues       = []string{"CALL", "CALLBACK"} // sorted, as the API returns them after an update
+		resourcePath         = "genesyscloud_journey_views." + journeyResourceLabel
+		predicatePath        = "elements.0.filter.0.predicates.0."
+	)
+
+	config := func(arrayOperator string) string {
+		return generateJourneyView(journeyResourceLabel, name, duration,
+			generateObjectsList([]string{
+				generateElements(
+					element1Id,
+					"Bot Start",
+					generateAttributes("Event", "94677135-0e97-1a87-44f0-ee7f5506bd09", attributeSource),
+					generateElementDisplayAttributes(556, 246, 0),
+					generateFilter("And", generateArrayPredicate("channels", channelsValues, "Matches", arrayOperator)),
+					generateFollowedBy(element2Id)),
+				generateElements(
+					element2Id,
+					"Bot End",
+					generateAttributes("Event", "b56bd9cc-74a9-1f0e-9ecf-494b4024a3be", attributeSource),
+					generateElementDisplayAttributes(956, 246, 1),
+					"",
+					""),
+			}),
+			"",
+		)
+	}
+
+	checks := func(arrayOperator string) resource.TestCheckFunc {
+		return resource.ComposeTestCheckFunc(
+			resource.TestCheckResourceAttr(resourcePath, predicatePath+"dimension", "channels"),
+			resource.TestCheckResourceAttr(resourcePath, predicatePath+"values.#", "2"),
+			resource.TestCheckTypeSetElemAttr(resourcePath, predicatePath+"values.*", channelsValues[0]),
+			resource.TestCheckTypeSetElemAttr(resourcePath, predicatePath+"values.*", channelsValues[1]),
+			resource.TestCheckResourceAttr(resourcePath, predicatePath+"array_operator", arrayOperator),
+		)
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { util.TestAccPreCheck(t) },
+		ProviderFactories: provider.GetProviderFactories(providerResources, nil),
+		Steps: []resource.TestStep{
+			{
+				// Create with MatchAll
+				Config: config("MatchAll"),
+				Check:  checks("MatchAll"),
+			},
+			{
+				// Update to MatchOnly
+				Config: config("MatchOnly"),
+				Check:  checks("MatchOnly"),
+			},
+			{
+				// Import/Read
+				ResourceName:      resourcePath,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+		CheckDestroy: testVerifyJourneyViewsDestroyed,
+	})
+}
+
+func generateArrayPredicate(dimension string, values []string, operator string, arrayOperator string) string {
+	return fmt.Sprintf(`
+            predicates  {
+                dimension      = "%s"
+                values         = ["%s"]
+                operator       = "%s"
+                array_operator = "%s"
+                no_value       = false
+            }
+            `, dimension, strings.Join(values, `", "`), operator, arrayOperator)
 }
 
 func generateJourneyView(journeyResourceLabel string, name string, duration string, elementsBlock string, chartsBlock string) string {
