@@ -122,7 +122,7 @@ func (g *GenesysCloudResourceExporter) ExportForMrMoByID(resType, resourceId str
 	// MrMo replicator) inspect the error string to detect the delete-event
 	// no-op case. Keeping the two paths' errors identical preserves behavior.
 	if len(g.resources) == 0 {
-		diags = append(diags, diag.Errorf("Resource %s not found", resourceId)...)
+		diags = append(diags, g.diagNoResourceExportedForMrMo(resType, resourceId)...)
 		return nil, diags
 	}
 
@@ -302,6 +302,23 @@ func (g *GenesysCloudResourceExporter) ExportByTypeForMrMo(resType string, gener
 		ResourceErrors:   g.resourceErrorsForType(resType),
 		ExportedAsData:   g.mrMoExportedAsData(resType),
 	}, diags
+}
+
+// diagNoResourceExportedForMrMo explains why ExportForMrMoByID produced no resource.
+//
+// getResourcesForType drops an instance for two different reasons: the read
+// returned 404/410 (the entity is gone), or the read failed with another error
+// (for example a 403 for a missing permission). The second kind is recorded in
+// resourceErrors. Reporting both as "Resource <id> not found" hides the real
+// cause and makes the caller treat a fixable failure as a missing entity
+// (MRMO-996), so a recorded read error is returned as is.
+func (g *GenesysCloudResourceExporter) diagNoResourceExportedForMrMo(resType, resourceId string) diag.Diagnostics {
+	for _, e := range g.resourceErrorsForType(resType) {
+		if e.ResourceID == resourceId {
+			return diag.Errorf("Failed to read %s %s: %s", resType, resourceId, e.ErrorMessage)
+		}
+	}
+	return diag.Errorf("Resource %s not found", resourceId)
 }
 
 // filterResourceMetaMapBasedOnID works on behalf of Mr Mo to filter SanitizedResourceMap to only include the ResourceIDMetaMap at key entityID.
